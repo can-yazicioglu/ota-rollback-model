@@ -50,7 +50,13 @@ if [ "$N" -ge 0 ]; then
   run "0.British spelling" py scripts/check_spelling.py
   run "0.codespell" codespell --skip "./third_party,./tools,./build,./.git" .
   run "0.shellcheck" bash -c 'shellcheck scripts/*.sh && echo "shellcheck clean"'
-  run "0.ruff" bash -c 'ruff check --quiet scripts && echo "ruff clean"'
+  run "0.ruff" bash -c 'ruff check --quiet scripts refmodel && echo "ruff clean"'
+fi
+
+# Phase 1: reference model and explorer
+if [ "$N" -ge 1 ]; then
+  run "1.hand-worked traces" py -m unittest discover -s refmodel/tests
+  run "1.explorer planted faults" py scripts/planted_faults.py explorer
 fi
 
 {
