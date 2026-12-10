@@ -1,0 +1,4 @@
+name	kind	source	version	pin	note
+esp-idf	git	https://github.com/espressif/esp-idf	v6.1.1	051e4c4eb20346e043cdd47bc388fde75ff8af63	commit of tag v6.1.1 (tag object 28569fea03f8059256af6cf37d2651b030382c06), sparse checkout, see third_party/upstream-files.sha256
+tla2tools	jar	https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar	1.7.4	936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88	SHA-256 of the jar, its SHA-1 bee4a54f3ee3d4afc347c3240ec2d9e93b075104 equals the checksum on the release page
+gitleaks	tar.gz	https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz	8.30.1	551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb	equals the release checksums file

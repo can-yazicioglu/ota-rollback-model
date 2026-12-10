@@ -1,0 +1,9 @@
+# Development tools for the checks in scripts/. Install with:
+#   python3 -m pip install --require-hashes -r requirements-dev.lock
+# The hashes are those of the files on PyPI for Linux x86_64 (checked on 10 Dec 2026).
+codespell==2.4.3 \
+    --hash=sha256:af2505b335e8573dbd2d384d1c4ef498f4006f4ba2d6fceca01e55b91f52628a
+shellcheck-py==0.11.0.1 \
+    --hash=sha256:1b274df81de5b000ff78db433e7328b87e52e3c38481c60f8e488c3095beef05
+ruff==0.16.9 \
+    --hash=sha256:a21713e629d3e5bdb2f5c2def1cc7f04f47fa8e1a7eb0571b4a28e1da64bc728

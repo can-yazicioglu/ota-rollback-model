@@ -1,0 +1,111 @@
+# Anchors for scripts/check_citations.py: file, line, text that must appear on that line (tab separated).
+util.c	88	esp_err_t bootloader_common_read_otadata(
+util.c	108	memcpy(&two_otadata[0], ota_select_map
+util.c	308	bootloader_flash_erase_sector(offset / FLASH_SECTOR_SIZE)
+util.c	310	bootloader_flash_write(offset, otadata
+util.c	318	static bool check_anti_rollback(
+util.c	327	esp_efuse_check_secure_version(app_desc.secure_version)
+util.c	337	static void update_anti_rollback(
+util.c	342	esp_efuse_update_secure_version(app_desc.secure_version)
+util.c	348	get_active_otadata_with_check_anti_rollback(
+util.c	360	ota_seq = two_otadata[i].ota_seq - 1;
+util.c	361	ota_slot = ota_seq % bs->app_count;
+util.c	375	int bootloader_utility_get_selected_boot_partition(
+util.c	395	ESP_OTA_IMG_PENDING_VERIFY
+util.c	397	ESP_OTA_IMG_ABORTED
+util.c	404	bootloader_common_ota_select_invalid(&otadata[0])
+util.c	413	boot_index = 0;
+util.c	419	ota_has_initial_contents = true;
+util.c	423	int active_otadata = bootloader_common_get_active_otadata(otadata);
+util.c	428	(otadata[0].ota_seq == UINT32_MAX || otadata[0].crc != bootloader_common_ota_select_crc(&otadata[0]))
+util.c	433	ota_has_initial_contents = true;
+util.c	435	get_active_otadata_with_check_anti_rollback(bs, otadata)
+util.c	439	uint32_t ota_seq = otadata[active_otadata].ota_seq - 1;
+util.c	440	boot_index = ota_seq % bs->app_count;
+util.c	443	ESP_OTA_IMG_NEW
+util.c	445	ESP_OTA_IMG_PENDING_VERIFY
+util.c	451	ESP_OTA_IMG_VALID
+util.c	452	update_anti_rollback(&bs->ota[boot_index]);
+util.c	458	boot_index = FACTORY_INDEX;
+util.c	461	boot_index = FACTORY_INDEX;
+util.c	487	static void set_actual_ota_seq(
+util.c	492	otadata.ota_seq = index + 1;
+util.c	493	otadata.ota_state = ESP_OTA_IMG_VALID;
+util.c	575	void bootloader_utility_load_boot_image(
+util.c	597	check_anti_rollback(&part) && try_load_partition(&part, &image_data)
+util.c	623	No bootable app partitions in the partition table
+util.c	625	bootloader_reset();
+loader.c	73	uint32_t bootloader_common_ota_select_crc(
+loader.c	75	esp_rom_crc32_le(UINT32_MAX, (uint8_t*)&s->ota_seq, 4)
+loader.c	80	s->ota_seq == UINT32_MAX || s->ota_state == ESP_OTA_IMG_INVALID || s->ota_state == ESP_OTA_IMG_ABORTED
+loader.c	85	bootloader_common_ota_select_invalid(s) == false && s->crc == bootloader_common_ota_select_crc(s)
+loader.c	88	int bootloader_common_get_active_otadata(
+loader.c	151	int bootloader_common_select_otadata(
+loader.c	158	MAX(two_otadata[0].ota_seq, two_otadata[1].ota_seq)
+loader.c	159	if (condition == two_otadata[0].ota_seq) {
+parts.h	68	ESP_OTA_IMG_NEW             = 0x0U
+parts.h	73	ESP_OTA_IMG_UNDEFINED       = 0xFFFFFFFFU
+parts.h	82	uint32_t crc; /* CRC32 of ota_seq field only */
+ota.c	127	static esp_ota_img_states_t set_new_state_otadata(void)
+ota.c	131	return ESP_OTA_IMG_NEW;
+ota.c	133	return ESP_OTA_IMG_UNDEFINED;
+ota.c	155	esp_err_t esp_ota_begin(
+ota.c	181	ota_state_running_part == ESP_OTA_IMG_PENDING_VERIFY
+ota.c	183	return ESP_ERR_OTA_ROLLBACK_INVALID_STATE;
+ota.c	217	esp_partition_erase_range(partition, 0, erase_size)
+ota.c	225	esp_ota_invalidate_inactive_ota_data_slot();
+ota.c	336	esp_err_t esp_ota_write(
+ota.c	421	esp_partition_write(it->partition.staging, it->wrote_size, data_bytes, size)
+ota.c	665	static esp_err_t rewrite_ota_seq(
+ota.c	673	esp_partition_erase_range(ota_data_partition, sec_id * ota_data_partition->erase_size
+ota.c	677	return esp_partition_write(ota_data_partition
+ota.c	696	static uint32_t compute_ota_seq_for_target_slot(
+ota.c	740	while (current_seq > (base + i * ota_app_count)) { i++; };
+ota.c	778	static esp_err_t esp_rewrite_ota_data(
+ota.c	794	uint32_t ota_slot = (otadata[active_otadata].ota_seq - 1) % ota_app_count;
+ota.c	799	next_otadata = active_otadata;
+ota.c	802	next_otadata = (~active_otadata) & 1;
+ota.c	808	new_seq = OTA_SLOT(subtype) + 1;
+ota.c	826	#ifdef CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK
+ota.c	835	esp_partition_erase_range(partition, 0, partition->size)
+ota.c	839	return ESP_ERR_OTA_SMALL_SEC_VER;
+ota.c	849	esp_err_t esp_ota_set_boot_partition(const esp_partition_t *partition)
+ota.c	855	image_validate(partition, ESP_IMAGE_VERIFY)
+ota.c	1063	static esp_err_t esp_ota_set_anti_rollback(void) {
+ota.c	1069	return esp_efuse_update_secure_version(app_desc.secure_version);
+ota.c	1077	bool esp_ota_check_rollback_is_possible(void)
+ota.c	1112	int slot = (otadata[last_active_ota].ota_seq - 1) % ota_app_count;
+ota.c	1179	static esp_err_t esp_ota_current_ota_is_workable(bool valid)
+ota.c	1189	otadata[active_otadata].ota_state != ESP_OTA_IMG_VALID
+ota.c	1193	#ifdef CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK
+ota.c	1195	return esp_ota_set_anti_rollback();
+ota.c	1219	esp_err_t esp_ota_mark_app_valid_cancel_rollback(void)
+ota.c	1229	esp_err_t esp_ota_mark_app_invalid_rollback_and_reboot(void)
+ota.c	1233	esp_restart();
+ota.c	1241	s->ota_state == ESP_OTA_IMG_INVALID ||
+ota.c	1282	esp_err_t esp_ota_get_state_partition(
+ota.c	1301	int ota_slot = (otadata[i].ota_seq - 1) % ota_app_count;
+ota.c	1302	otadata[i].crc == bootloader_common_ota_select_crc(&otadata[i])
+ota.c	1316	static esp_err_t erase_last_boot_app_partition(bool skip_app_part_erase)
+ota.c	1335	int ota_slot = (otadata[inactive_otadata].ota_seq - 1) % ota_app_count;
+ota.c	1356	esp_partition_erase_range(ota_data_partition, sec_id * ota_data_partition->erase_size
+ota.c	1369	esp_err_t esp_ota_invalidate_inactive_ota_data_slot(void)
+efuse.c	44	uint32_t esp_efuse_read_secure_version(void)
+efuse.c	50	return __builtin_popcount(secure_version & ((1ULL << size) - 1));
+efuse.c	68	esp_err_t esp_efuse_update_secure_version(uint32_t secure_version)
+efuse.c	83	if (sec_ver_hw < secure_version) {
+image.c	293	#if CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK
+image.c	297	sec_ver = esp_efuse_check_secure_version(data->secure_version);
+start.c	53	int boot_index = select_partition_number(&bs);
+start.c	64	bootloader_utility_load_boot_image(&bs, boot_index);
+ota.rst	30	For factory boot settings, the OTA data partition should contain no data
+ota.rst	51	.. code:: c
+ota.rst	56	if (ota_state == ESP_OTA_IMG_PENDING_VERIFY) {
+ota.rst	124	Booting Invalid/aborted Apps
+ota.rst	169	If otadata is in the initial state
+ota.rst	211	Factory and Test partitions are not supported in anti rollback scheme
+components/bootloader/Kconfig.projbuild	449	config SECURE_SIGNED_ON_BOOT
+components/bootloader/Kconfig.projbuild	454	config SECURE_SIGNED_ON_UPDATE
+components/bootloader/Kconfig.projbuild	643	config SECURE_BOOT
+ota.c	174	if (partition == running_partition) {
+ota.c	175	return ESP_ERR_OTA_PARTITION_CONFLICT;

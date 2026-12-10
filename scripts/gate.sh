@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Run every check of phases 0 to N, print PASS or FAIL per check and append a
+# dated entry to docs/verification-log.md. Exit status 1 if any check fails.
+#
+# Usage: scripts/gate.sh N
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT" || exit 1
+N="${1:?usage: scripts/gate.sh N}"
+LOG="$ROOT/docs/verification-log.md"
+mkdir -p build
+STAMP="$(date -u '+%Y-%m-%d %H:%M UTC')"
+RESULTS=()
+FAILED=0
+
+py() {
+  python3 -I "$@"
+}
+
+run() {
+  local name="$1"
+  shift
+  local out
+  if out="$("$@" 2>&1)"; then
+    RESULTS+=("| $name | PASS | $(printf '%s' "$out" | tail -n 1 | tr '|' '/') |")
+    echo "PASS $name"
+  else
+    RESULTS+=("| $name | FAIL | $(printf '%s' "$out" | tail -n 1 | tr '|' '/') |")
+    echo "FAIL $name"
+    printf '%s\n' "$out" | tail -n 20 | sed 's/^/    /'
+    FAILED=1
+  fi
+}
+
+tlc_selftest() {
+  java -XX:+UseParallelGC -cp tools/tla2tools.jar tlc2.TLC -workers 1 -metadir build/tlc-selftest \
+    -config scripts/selftest/Tiny.cfg scripts/selftest/Tiny.tla 2>&1 | grep -q "Model checking completed. No error has been found." \
+    && echo "TLC 1.7.4 runs"
+}
+
+# Phase 0: sources, model, expected results, tools
+if [ "$N" -ge 0 ]; then
+  run "0.upstream pinned" scripts/fetch_upstream.sh
+  run "0.tla2tools pinned" scripts/fetch_tools.sh
+  run "0.TLC runs" tlc_selftest
+  run "0.sources marked" py scripts/check_docs.py sources
+  run "0.model citations" py scripts/check_citations.py
+  run "0.expected written" py scripts/check_docs.py expected
+  run "0.prose style" scripts/check_prose.sh --commits
+  run "0.British spelling" py scripts/check_spelling.py
+  run "0.codespell" codespell --skip "./third_party,./tools,./build,./.git" .
+  run "0.shellcheck" bash -c 'shellcheck scripts/*.sh && echo "shellcheck clean"'
+  run "0.ruff" bash -c 'ruff check --quiet scripts && echo "ruff clean"'
+fi
+
+{
+  echo ""
+  echo "## Gate $N, $STAMP"
+  echo ""
+  echo "| Check | Result | Last line of output |"
+  echo "|---|---|---|"
+  printf '%s\n' "${RESULTS[@]}"
+  echo ""
+  if [ "$FAILED" -eq 0 ]; then echo "Gate $N: PASS"; else echo "Gate $N: FAIL"; fi
+} >> "$LOG"
+
+if [ "$FAILED" -eq 0 ]; then echo "Gate $N: PASS"; else echo "Gate $N: FAIL"; exit 1; fi

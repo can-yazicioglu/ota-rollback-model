@@ -1,0 +1,10 @@
+# fetched by scripts, never committed
+third_party/esp-idf/
+tools/
+# build and run outputs
+build/
+results/tmp/
+__pycache__/
+*.pyc
+.ruff_cache/
+.venv/

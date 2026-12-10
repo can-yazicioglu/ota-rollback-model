@@ -1,0 +1,14 @@
+ota-rollback-model
+Copyright 2026 Can Yazıcıoğlu
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The model describes the behaviour of ESP-IDF by Espressif Systems (Shanghai) CO LTD,
+licensed under the Apache License, Version 2.0 (https://github.com/espressif/esp-idf).
+No ESP-IDF source file is included in this repository. scripts/fetch_upstream.sh
+downloads the pinned release that the model cites and that the conformance check
+compiles, and checks the SHA-256 of every file it uses. The documentation quotes
+a few lines of ESP-IDF with file, tag and licence.
+
+scripts/check_prose.sh is adapted from firmware-hardening-census-showcase v1.0.1,
+Copyright 2026 Can Yazıcıoğlu, licensed under the Apache License, Version 2.0.
