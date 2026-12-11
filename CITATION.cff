@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: If you use this work, please cite it as below.
+title: "ota-rollback-model: a formal model of ESP-IDF OTA rollback and anti-rollback"
+abstract: >-
+  A design-level formal model of how the ESP-IDF v6.1.1 second-stage bootloader
+  and OTA library select, confirm, roll back and refuse application images,
+  checked exhaustively in TLA+ and an independent explorer and compared against
+  the upstream C code on the host.
+type: software
+authors:
+  - family-names: "Yazıcıoğlu"
+    given-names: "Can"
+    orcid: "https://orcid.org/0009-0002-5685-7479"
+license: Apache-2.0
+repository-code: "https://github.com/can-yazicioglu/ota-rollback-model"
+version: "0.1.0"
+keywords:
+  - formal methods
+  - model checking
+  - TLA+
+  - firmware
+  - over-the-air update
+  - bootloader
+  - anti-rollback

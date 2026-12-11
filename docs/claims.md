@@ -1,0 +1,38 @@
+# Claims
+
+One row per factual statement or number in the README and the docs, with what backs it. A row marked **automatic** carries a key that `scripts/check_claims.py` recomputes from the model and the scripts, so `make check` fails if the stated value and the computed value ever drift apart. The other rows are backed by a source or a document and are checked by reading.
+
+## Numbers
+
+| Claim | Value | Backed by |
+|---|---|---|
+| Configuration switches (rows) | 6 | automatic `rows=6` |
+| Environments | 5 | automatic `environments=5` |
+| Properties | 7 | automatic `properties=7` |
+| Secure versions in the model | 3 (0, 1, 2) | automatic `versions=3` |
+| Row and environment combinations | 30 | automatic `configurations=30` |
+| Planted faults, total | 18 | automatic `planted-faults=18` |
+| Planted faults in the explorer | 10 | automatic `planted-explorer=10` |
+| Planted faults in the specification | 4 | automatic `planted-spec=4` |
+| Planted faults in the shim | 4 | automatic `planted-shim=4` |
+
+## Facts tied to the source
+
+| Claim | Backed by |
+|---|---|
+| The model is tied to ESP-IDF at tag v6.1.1, commit 051e4c4e | `third_party/PINS.tsv`, verified by `scripts/fetch_upstream.sh` against `third_party/upstream-files.sha256` |
+| Every modelled step cites the source lines it abstracts | `docs/model.md`, checked by `scripts/check_citations.py` against `scripts/citations.tsv` |
+| The CRC covers the sequence number only | `parts.h` line 82 and `loader.c` lines 73 to 76 (`docs/model.md`, section 3) |
+| The secure version is a count of burned bits | `efuse.c` lines 44 to 51 (`docs/model.md`, section 4) |
+| The anti-rollback share in public projects | quoted from the census showcase v1.0.1, `results/items_tier1.md` and `results/numbers.json` |
+
+## Facts established by the checks
+
+| Claim | Backed by |
+|---|---|
+| The explorer and TLC agree on E0, E1, E1t and E2 for all six rows | `scripts/run_checks.py`, recorded in `docs/verification-log.md` and `scripts/sweep_summary.py` |
+| The upstream C code matches the model on every reachable boot input and application state | `scripts/conformance.py` over E0, E1 and E2, all rows, three value encodings each |
+| Each property fails in at least one small model | `scripts/nonvacuity.py` |
+| Every predicted verdict held, the three open predictions resolved to hold | `docs/expected.md`, section 4 |
+| The three example traces are real paths of the model | `scripts/trace.py`, which replays each one |
+| The E3 adversary cross-check against TLC is complete for the two no-rollback rows and pending for the rest | `docs/verification-log.md`, with the explorer and the conformance check covering every E3 case meanwhile |

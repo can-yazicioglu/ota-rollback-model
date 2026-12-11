@@ -1,0 +1,36 @@
+name: verify
+
+# Runs every gate on every push and pull request. The job fetches the pinned model checker and the
+# pinned ESP-IDF sources, then runs gates 0 to 4. GATE_ENVS is left at its default (E0, E1, E2). The
+# torn-write (E1t) and adversary (E3) sweeps are long and are run outside CI (docs/verification-log.md).
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned development tools
+        run: |
+          python3 -m pip install --require-hashes -r requirements-dev.lock
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Set up Java for TLC
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Fetch the model checker and the upstream sources
+        run: make tools
+
+      - name: Run the gates
+        run: make check
