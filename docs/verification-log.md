@@ -193,3 +193,11 @@ Gate 4: PASS
 | 4.configuration table | PASS | 48 configurations, 48 agree, 0 differ. |
 
 Gate 4: PASS
+
+## Full sweep, 2026-12-11 02:32 UTC
+
+Run by scripts/full_sweep.sh outside the per-push gates.
+
+- conformance, all five environments: PASS conformance: no differences between the explorer and the upstream C code
+- configuration table: 48 configuration runs, 48 agree, 0 differ.
+- explorer vs TLC: full on E0, E1, E1t, E2 (all rows). On E3 one TLC pass per configuration where it fits in the time available, the rest left to the explorer and the conformance check.

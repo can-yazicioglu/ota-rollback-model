@@ -43,6 +43,8 @@ def coverage(r):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dir", default="build/results")
+    ap.add_argument("--require-full", action="store_true",
+                    help="fail unless all 6 rows x 5 environments are present (used by make sweep)")
     args = ap.parse_args()
     d = pathlib.Path(args.dir)
     results = {}
@@ -66,7 +68,13 @@ def main():
                 cells = " | ".join(verdict(vs[p]) for p in PROPS)
                 print(f"| {row} | {env} | {key[2]} | {ex['states']} | {ex['depth']} | {cells} | "
                       f"{cov}{'' if ok else ' DIFFER'} |")
-    print(f"\n{len(results)} configurations, {agree} agree, {diff} differ.")
+    print(f"\n{len(results)} configuration runs, {agree} agree, {diff} differ.")
+    missing = [(row, env) for env in ENVS for row in ROWS
+               if not any(k[0] == row and k[1] == env for k in results)]
+    if args.require_full and missing:
+        print(f"FAIL coverage: {len(missing)} row and environment cells have no result: "
+              + ", ".join(f"{r} {e}" for r, e in missing))
+        return 1
     return 1 if diff else 0
 
 

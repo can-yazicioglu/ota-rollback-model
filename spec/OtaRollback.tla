@@ -333,7 +333,11 @@ AdversaryBootSucc(t) ==
                               !.wr = @ \/ ("S3b" \in Ghosts /\ NormOd(<<e0, e1>>) # <<Erased, Erased>>)]
            IN BootSucc(f) : i0 \in AdvImages, i1 \in AdvImages, e0 \in AdvEntries, e1 \in AdvEntries}
 
-(* Planted fault used to show that S3a can fail: an adversary that lowers the eFuse. *)
+(* Planted fault used to show that S3a can fail: an adversary that lowers the eFuse. S3a holds in  *)
+(* every real configuration, so only a planted fault can make it fail. This hook keeps the spec a  *)
+(* faithful twin of the explorer, which carries the same fault. The fault is exercised against the *)
+(* explorer (scripts/planted_faults.py, P10, in R1A1S1 E3), not through TLC, because driving it    *)
+(* needs the E3 adversary, whose TLC pass is run separately (docs/verification-log.md).             *)
 LowerEfuseSucc(t) == IF "adversary_lowers_efuse" \in Faults /\ t.chip > 0 THEN {[t EXCEPT !.chip = @ - 1]} ELSE {}
 
 Succ(t) ==

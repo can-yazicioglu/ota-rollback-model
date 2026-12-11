@@ -88,11 +88,11 @@ make check     # run every gate and check every stated number
 - The conformance check covers the modelled states only.
 - The model covers `esp_ota_mark_app_invalid_rollback_and_reboot` (reject with reboot). The no-reboot variant `esp_ota_mark_app_invalid_rollback`, the test-app partition and the deep-sleep fast boot are out of scope.
 - The adversary (E3) acts only while the device is off and cannot forge a signature or change the eFuse.
-- The exhaustive TLA+ cross-check of the E3 adversary is complete for the two no-rollback rows. For the other rows the E3 verdicts rest on the explorer and the conformance check, and the full TLA+ sweep is run separately (`docs/verification-log.md`).
+- The conformance check against the upstream C code covers all five environments, E3 included (`make sweep`, recorded in `docs/verification-log.md`). The exhaustive TLA+ cross-check of the E3 adversary is complete for the two no-rollback rows. For the other rows the E3 verdicts rest on the explorer and the conformance check, and extending the E3 TLA+ pass to them is a longer run (`make sweep`).
 
 ## Reproducing everything
 
-`docs/verification-log.md` records every gate run with its results. `make check` reruns gates 0 to 4 from scratch. The model checker and the upstream sources are pinned by SHA-256 in `third_party/PINS.tsv` and `third_party/upstream-files.sha256` and fetched by `scripts/fetch_tools.sh` and `scripts/fetch_upstream.sh`, and the upstream sources are never committed.
+`docs/verification-log.md` records every gate run with its results. `make check` reruns gates 0 to 4 from scratch over the nominal, power-loss and corruption environments. `make sweep` runs the full cross-check over all five environments, including the torn-write and adversary ones, and also records its result in the log. The model checker and the upstream sources are pinned by SHA-256 in `third_party/PINS.tsv` and `third_party/upstream-files.sha256` and fetched by `scripts/fetch_tools.sh` and `scripts/fetch_upstream.sh`, and the upstream sources are never committed.
 
 ## Layout
 

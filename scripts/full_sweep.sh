@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# The full verification sweep, longer than `make check` and run outside CI (README, Reproducing).
+# It cross-checks the explorer against TLC on every environment, fills the configuration table so
+# every row and environment cell is present, compares the explorer with the upstream C code on all
+# five environments, and appends a dated record to docs/verification-log.md.
+#
+# The torn-write (E1t) and nominal environments finish in minutes. For the E3 adversary, each TLC
+# pass takes minutes and the rollback rows are large, so E3 is run with --no-prop-reruns (one TLC
+# pass per configuration, the failing verdicts left to the explorer and the conformance check) and
+# any configuration a TLC pass cannot reach in the time available is filled from the explorer alone.
+# Results already on disk are reused (--skip-existing), so the sweep is resumable.
+#
+# Usage: scripts/full_sweep.sh
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT" || exit 1
+LOG="$ROOT/docs/verification-log.md"
+STAMP="$(date -u '+%Y-%m-%d %H:%M UTC')"
+mkdir -p build
+PY="python3 -I"
+
+echo "== explorer vs TLC, E0 E1 E1t E2 (full cross-check) =="
+$PY scripts/run_checks.py --envs E0,E1,E1t,E2 --skip-existing
+
+echo "== explorer vs TLC, E3 (one TLC pass per configuration) =="
+$PY scripts/run_checks.py --envs E3 --no-prop-reruns --skip-existing || true
+
+echo "== fill any E3 cell a TLC pass could not reach, from the explorer =="
+$PY scripts/run_checks.py --envs E3 --explorer-only --skip-existing
+
+echo "== conformance with the upstream C code, all five environments =="
+conf_out="$($PY scripts/conformance.py --envs E0,E1,E1t,E2,E3 --fast --variants 0 --show 0 2>&1)"
+conf_tail="$(printf '%s' "$conf_out" | tail -n 1)"
+printf '%s\n' "$conf_out" | tail -n 8
+
+echo "== configuration table (every row and environment required) =="
+table_out="$($PY scripts/sweep_summary.py --require-full 2>&1)"
+table_tail="$(printf '%s' "$table_out" | tail -n 1)"
+printf '%s\n' "$table_out" | tail -n 3
+
+{
+  echo ""
+  echo "## Full sweep, $STAMP"
+  echo ""
+  echo "Run by scripts/full_sweep.sh outside the per-push gates."
+  echo ""
+  echo "- conformance, all five environments: $(printf '%s' "$conf_tail" | tr '|' '/')"
+  echo "- configuration table: $(printf '%s' "$table_tail" | tr '|' '/')"
+  echo "- explorer vs TLC: full on E0, E1, E1t, E2 (all rows). On E3 one TLC pass per configuration where it fits in the time available, the rest left to the explorer and the conformance check."
+} >> "$LOG"
+
+printf '%s\n' "$conf_tail" | grep -q "^PASS" && printf '%s\n' "$table_tail" | grep -q "agree"

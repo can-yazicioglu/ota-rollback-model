@@ -29,6 +29,8 @@ The model covers the second stage bootloader's choice of an application, its wri
 
 The meaningful rows are R0A0, R1A0 and R1A1, each with S0 and S1: six rows. A factory partition is a parameter of the model that is off in all rows of the minimum set (the anti-rollback documentation says factory and test partitions are not supported with it, `ota.rst` line 211).
 
+How common these options are in public ESP-IDF projects, from the census showcase at tag v1.0.1 (`results/items_tier1.md`), which measures the share of applicable projects in the safe state with a 95 per cent interval. Hardware secure boot (the S switch, item B1) is enabled by 0.1 per cent [0.1, 0.1] of 83,895 applicable projects. Signed application images without hardware secure boot (item B2) by 0.2 per cent [0.2, 0.3] of 83,030. Anti-rollback of the application (the A switch, item B4) by 1.1 per cent [0.5, 1.8] of 2,239 applicable projects. The census has no separate item for application rollback alone (the R switch), which anti-rollback depends on.
+
 ## 3. State
 
 | Variable | Values | Meaning |

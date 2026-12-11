@@ -24,15 +24,15 @@ One row per factual statement or number in the README and the docs, with what ba
 | Every modelled step cites the source lines it abstracts | `docs/model.md`, checked by `scripts/check_citations.py` against `scripts/citations.tsv` |
 | The CRC covers the sequence number only | `parts.h` line 82 and `loader.c` lines 73 to 76 (`docs/model.md`, section 3) |
 | The secure version is a count of burned bits | `efuse.c` lines 44 to 51 (`docs/model.md`, section 4) |
-| The anti-rollback share in public projects | quoted from the census showcase v1.0.1, `results/items_tier1.md` and `results/numbers.json` |
+| How common secure boot, signed images and anti-rollback are in public projects (`docs/model.md` section 2) | quoted with 95 per cent intervals from the census showcase v1.0.1, `results/items_tier1.md`, items B1, B2 and B4 |
 
 ## Facts established by the checks
 
 | Claim | Backed by |
 |---|---|
 | The explorer and TLC agree on E0, E1, E1t and E2 for all six rows | `scripts/run_checks.py`, recorded in `docs/verification-log.md` and `scripts/sweep_summary.py` |
-| The upstream C code matches the model on every reachable boot input and application state | `scripts/conformance.py` over E0, E1 and E2, all rows, three value encodings each |
+| The upstream C code matches the model on every reachable boot input and application state, in all five environments | `scripts/conformance.py`, the per-push gate over E0, E1 and E2 with three value encodings, and `make sweep` over all five environments with one encoding, recorded in `docs/verification-log.md` |
 | Each property fails in at least one small model | `scripts/nonvacuity.py` |
 | Every predicted verdict held, the three open predictions resolved to hold | `docs/expected.md`, section 4 |
 | The three example traces are real paths of the model | `scripts/trace.py`, which replays each one |
-| The E3 adversary cross-check against TLC is complete for the two no-rollback rows and pending for the rest | `docs/verification-log.md`, with the explorer and the conformance check covering every E3 case meanwhile |
+| The explorer and TLC agree on E3 for the two no-rollback rows, and a longer run extends the E3 TLC pass to the rollback rows | `scripts/run_checks.py` with `--no-prop-reruns`, run by `make sweep`, recorded in `docs/verification-log.md`, with the conformance check covering every E3 case regardless |

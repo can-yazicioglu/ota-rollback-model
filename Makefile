@@ -7,7 +7,7 @@
 PY := python3 -I
 GATE_ENVS ?= E0,E1,E2
 
-.PHONY: help tools test checkers conformance nonvacuity faults traces table claims check clean
+.PHONY: help tools test checkers conformance nonvacuity faults traces table claims check sweep clean
 
 help:
 	@echo "make tools        fetch the pinned model checker and the upstream ESP-IDF sources"
@@ -15,6 +15,7 @@ help:
 	@echo "make checkers     run the explorer and TLC on $(GATE_ENVS) and check they agree"
 	@echo "make conformance  compare the explorer with the upstream C code on $(GATE_ENVS)"
 	@echo "make check        run every gate (0 to 4) and append to docs/verification-log.md"
+	@echo "make sweep        the full cross-check over all five environments (long, run outside CI)"
 	@echo "make clean        remove build artefacts (not the fetched sources or tools)"
 
 tools:
@@ -45,11 +46,16 @@ table:
 claims:
 	$(PY) scripts/check_claims.py
 
-# The one command Can runs. It regenerates the checkers' results, compares them with the upstream
-# C code, checks every claim in docs/claims.md against those results, and fails if any differs.
+# The one command to verify everything. It regenerates the checkers' results, compares them with
+# the upstream C code, checks every claim in docs/claims.md against those results, and fails if any
+# differs.
 check:
 	scripts/gate.sh 4
 	$(PY) scripts/check_claims.py
+
+# The full sweep: every environment, both checkers, the C comparison and the whole table. Long.
+sweep:
+	scripts/full_sweep.sh
 
 clean:
 	rm -rf build

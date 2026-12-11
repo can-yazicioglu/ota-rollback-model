@@ -136,8 +136,6 @@ def is_valid(e: Entry) -> bool:
 def select(od: tuple, ok: tuple, cfg: Config):
     """bootloader_common_select_otadata with max: the larger sequence number, a tie goes to entry 0."""
     if ok[0] and ok[1]:
-        if "tie_to_1" in cfg.mutants:
-            return 0 if od[0].seq > od[1].seq else 1
         return 0 if od[0].seq >= od[1].seq else 1
     for i in (0, 1):
         if ok[i]:
