@@ -76,6 +76,12 @@ if [ "$N" -ge 3 ]; then
   run "3.shim planted faults" py scripts/planted_faults.py shim
 fi
 
+# Phase 4: configuration table and readable traces
+if [ "$N" -ge 4 ]; then
+  run "4.traces replay" py scripts/trace.py
+  run "4.configuration table" py scripts/sweep_summary.py
+fi
+
 {
   echo ""
   echo "## Gate $N, $STAMP"

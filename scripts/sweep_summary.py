@@ -17,6 +17,7 @@ Usage: python3 -I scripts/sweep_summary.py [--dir build/results]
 import argparse
 import json
 import pathlib
+import sys
 
 ROWS = ("R0A0S0", "R0A0S1", "R1A0S0", "R1A0S1", "R1A1S0", "R1A1S1")
 ENVS = ("E0", "E1", "E1t", "E2", "E3")
@@ -66,7 +67,8 @@ def main():
                 print(f"| {row} | {env} | {key[2]} | {ex['states']} | {ex['depth']} | {cells} | "
                       f"{cov}{'' if ok else ' DIFFER'} |")
     print(f"\n{len(results)} configurations, {agree} agree, {diff} differ.")
+    return 1 if diff else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

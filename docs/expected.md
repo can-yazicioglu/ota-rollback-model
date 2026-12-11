@@ -84,4 +84,9 @@ Versions {0, 1, 2}, one corruption in E2, adversary sequence numbers 1 to 4. See
 
 ## 4. Differences found later
 
-None yet. Each difference between these predictions and the results gets an entry here with its explanation.
+The verdicts the checkers produced match the predictions above, with one group of exceptions: the three cells marked **?**, where the prediction was unsure. All three turned out to **hold**.
+
+- **S5 in E1t, for the A0 rows and for R1A1.** No torn write leads to `noapp`. A torn write can only turn an entry's state field into a bit-superset class or damage its sequence number or CRC (section 6 of `docs/model.md`), and the loading loop (`util.c` lines 575 to 626) then still tries every slot in turn. In every reachable E1t state at least one slot holds an image that loads and, under A1, still passes the version check, because the running slot is never erased while it runs and its entry's version is already burned. So the loop always finds a bootable app.
+- **D in E1t, for R1A1.** No torn write produces a downgrade. A downgrade would need an application whose version is below the highest confirmed version to run. Under A1 the chip's version is at least every confirmed version, and both the selection check and the post-load check refuse an image below the chip's version, so a torn write cannot admit an older image.
+
+No predicted verdict changed. The trace lengths and state counts were not predicted in advance and are recorded by the checkers (`scripts/sweep_summary.py`).
