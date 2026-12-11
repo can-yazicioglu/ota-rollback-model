@@ -30,3 +30,11 @@ Outcome: two material prose or diagram inaccuracies and four minor items, all fi
 6. (minor) The README gloss of S3b named only the confirmed-version case. Fixed: it now also names the initial value and the documented first boot.
 
 No conduct, hygiene, overclaim or scope issue was found in either round.
+
+## Round 3
+
+Scope: a confirmation round. It rechecked the two material round 2 fixes (the state diagram and the primer's trace reference) against the source, spot-checked a fresh sample of citations, cross-checked that each fix `docs/review.md` claims is present in the files, confirmed the three artefacts stay consistent and that the no-reboot reject is genuinely absent from the modelled behaviour, and repeated the conduct, hygiene and overclaim scan.
+
+Outcome: nothing material. The round confirmed the diagram is now faithful (rollback off writes UNDEF and nothing makes it VALID at boot), the primer matches `scripts/trace.py`, the citations and the secure-boot and census wording are accurate and hedged, and the hygiene and scope language holds. Three observations were raised that need no change. Two `docs/model.md` citations bracket an internal function together with its thin public wrapper and are correct under the public name. The census figures come from a separate repository and so cannot be reproduced from this repository alone, but they are attributed and carry their intervals. And with rollback off a confirm call could in principle move an UNDEF entry to VALID in the real code, which the model scopes out by following only the documented application pattern, as stated in `docs/model.md` section 5.2 and `docs/assumptions.md`.
+
+Three rounds were run. Round 2 found material items, which were fixed, and round 3 found nothing material, so the reviews stop here.
