@@ -30,11 +30,15 @@ else
 fi
 
 echo "== history: no AI-use line, co-author trailer or session link =="
-# Search commit messages and patches for the forbidden markers.
-if git log --all -p | grep -nEi "co-authored-by|claude-session|generated with|assisted by (an )?ai|anthropic|openai" >/tmp/audit_ai 2>/dev/null; then
-  bad "forbidden markers in history:"; head -5 /tmp/audit_ai | sed 's/^/    /'
+# Search commit messages, and patch content excluding this audit script, which names the markers on
+# purpose (it is the detector pattern itself).
+marker="co-authored-by|claude-session|generated with|assisted by (an )?ai|anthropic|openai"
+msgs="$(git log --all --format='%H %s%n%b' | grep -nEi "$marker" || true)"
+patches="$(git log --all -p -- . ':!scripts/release_audit.sh' | grep -nEi "^\+.*($marker)" || true)"
+if [ -n "$msgs$patches" ]; then
+  bad "forbidden markers in history:"; printf '%s\n' "$msgs" "$patches" | grep -vE '^$' | head -5 | sed 's/^/    /'
 else
-  ok "no AI-use, co-author or session markers in history"
+  ok "no AI-use, co-author or session markers in commit messages or added content"
 fi
 
 echo "== licence and notice =="
