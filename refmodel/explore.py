@@ -39,8 +39,16 @@ def checked(cfg: m.Config):
     return [p for p in m.PROPERTIES if p in ("S1", "S2", "S3a", "S5") or p in cfg.ghosts]
 
 
-def explore(cfg: m.Config, limit: int = 50_000_000, stop_first: bool = False):
+def explore(cfg: m.Config, limit: int = 50_000_000, stop_first: bool = False, visit=None, target=None):
+    """Visit every reachable state. visit, if given, is called once with each distinct state.
+
+    With target set to a property name the search stops as soon as that property is violated and
+    the result is marked incomplete. This is for a non-vacuity witness, where only the existence of
+    one violating state matters, not the whole state space.
+    """
     s0 = m.normalise(m.initial_state(cfg), cfg)
+    if visit:
+        visit(s0)
     index = {s0: 0}
     states = [s0]
     parent = [-1]
@@ -51,16 +59,21 @@ def explore(cfg: m.Config, limit: int = 50_000_000, stop_first: bool = False):
     queue = deque([0])
     transitions = 0
     props = checked(cfg)
+    hit_target = False
     for p in props:
         if p != "S3a" and not m.holds(p, s0):
             first.setdefault(p, 0)
-    while queue:
+    if target and target in first:
+        hit_target = True
+    while queue and not hit_target:
         i = queue.popleft()
         s = states[i]
         for lab, t in m.successors(s, cfg):
             transitions += 1
             if t.chip < s.chip and s3a is None:
                 s3a = (i, lab, t)
+                if target == "S3a":
+                    hit_target = True
             j = index.get(t)
             if j is None:
                 j = len(states)
@@ -70,11 +83,17 @@ def explore(cfg: m.Config, limit: int = 50_000_000, stop_first: bool = False):
                 label.append(lab)
                 depth.append(depth[i] + 1)
                 queue.append(j)
+                if visit:
+                    visit(t)
                 for p in props:
                     if p != "S3a" and p not in first and not m.holds(p, t):
                         first[p] = j
+                        if p == target:
+                            hit_target = True
                 if len(states) > limit:
                     raise RuntimeError(f"more than {limit} states")
+            if hit_target:
+                break
         if stop_first and all(p in first or (p == "S3a" and s3a) for p in props):
             break
 

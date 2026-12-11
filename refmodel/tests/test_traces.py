@@ -91,10 +91,9 @@ class RollbackTraces(unittest.TestCase):
         c = cfg(R=True, A=False)
         s = self.new_app_running(c)
         s = s._replace(img=(m.EMPTY, s.img[1]))
-        for label in ("RejectAndReboot", "RejectAndStay"):
-            t = step(s, c, label)
-            self.assertEqual(t.od, s.od)
-            self.assertEqual((t.phase, t.run), (m.RUN, 1))
+        t = step(s, c, "RejectAndReboot")
+        self.assertEqual(t.od, s.od)
+        self.assertEqual((t.phase, t.run), (m.RUN, 1))
 
     def test_update_refused_while_pending(self):
         # esp_ota_begin refuses while the running app is PENDING_VERIFY.

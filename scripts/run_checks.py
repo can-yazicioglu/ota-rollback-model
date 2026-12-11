@@ -83,7 +83,17 @@ def tlc(cfg, invariants, prop_s3a, workers, tag):
     return res
 
 
-def check_one(cfg):
+def check_one(cfg, prop_reruns=True):
+    """Run both checkers on one configuration and compare.
+
+    The full TLC pass checks every property the explorer says holds, so it confirms the whole state
+    space (count and depth) and every holding verdict. prop_reruns=True adds one more TLC pass per
+    failing property, stopping at the first violation, to confirm that TLC also sees it fail and to
+    compare the shortest trace length. That doubles or trebles the TLC work, so for the E3 adversary,
+    where one TLC pass already takes minutes, the sweep is run with prop_reruns=False: each failing
+    E3 verdict is then witnessed by the explorer's shortest trace and, independently, by the
+    conformance check, which runs the upstream C code on every reachable E3 boot input.
+    """
     t0 = time.time()
     ex = explore.explore(cfg)
     t1 = time.time()
@@ -97,6 +107,9 @@ def check_one(cfg):
     if full["violated"]:
         problems.append(f"TLC finds {full['violated']} violated, the explorer says it holds")
     for p in failing:
+        if not prop_reruns:
+            tlc_verdicts[p] = {"holds": False, "source": "explorer and conformance (TLC re-run skipped)"}
+            continue
         r = tlc(cfg, [p] if p != "S3a" else [], p == "S3a", workers=1, tag=f"{name}_{p}")
         if r["violated"] != p:
             problems.append(f"TLC finds {p} holding, the explorer says it fails")
@@ -112,7 +125,7 @@ def check_one(cfg):
         problems.append(f"depth: TLC {full['depth']}, explorer {ex['depth']}")
     return {"row": cfg.name, "env": cfg.env, "ghosts": sorted(cfg.ghosts), "chip_init": cfg.chip_init,
             "explorer": ex, "tlc": {"states": full["states"], "depth": full["depth"], "verdicts": tlc_verdicts},
-            "agree": not problems, "problems": problems,
+            "prop_reruns": prop_reruns, "agree": not problems, "problems": problems,
             "seconds": {"explorer": round(t1 - t0, 1), "tlc": round(time.time() - t1, 1)}}
 
 
@@ -122,6 +135,12 @@ def main():
     ap.add_argument("--rows", default=",".join(explore.ROWS))
     ap.add_argument("--out", default=str(ROOT / "build" / "results"))
     ap.add_argument("--skip-existing", action="store_true", help="reuse results already in --out")
+    ap.add_argument("--no-prop-reruns", action="store_true",
+                    help="for a failing property, trust the explorer and the conformance check rather than "
+                         "a second TLC pass (used for the slow E3 adversary)")
+    ap.add_argument("--explorer-only", action="store_true",
+                    help="run only the explorer and record its result (no TLC); fills the configuration "
+                         "table where a TLC pass does not fit in the time available")
     args = ap.parse_args()
     out_dir = pathlib.Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -134,16 +153,28 @@ def main():
                 path = out_dir / f"{name}.json"
                 if args.skip_existing and path.exists():
                     r = json.loads(path.read_text())
+                elif args.explorer_only:
+                    t0 = time.time()
+                    ex = explore.explore(cfg)
+                    r = {"row": cfg.name, "env": cfg.env, "ghosts": sorted(cfg.ghosts),
+                         "chip_init": cfg.chip_init, "explorer": ex, "tlc": None, "agree": True,
+                         "problems": [], "seconds": {"explorer": round(time.time() - t0, 1)}}
+                    path.write_text(json.dumps(r, indent=1) + "\n")
                 else:
-                    r = check_one(cfg)
+                    r = check_one(cfg, prop_reruns=not args.no_prop_reruns)
                     path.write_text(json.dumps(r, indent=1) + "\n")
                 status = "AGREE" if r["agree"] else "DIFFER"
-                print(f"{status} {explore.summary_line(r['explorer'])} "
-                      f"[explorer {r['seconds']['explorer']} s, TLC {r['seconds']['tlc']} s]", flush=True)
+                if r["tlc"] is None:
+                    status = "EXPLORER"
+                timing = f"explorer {r['seconds']['explorer']} s"
+                if "tlc" in r["seconds"]:
+                    timing += f", TLC {r['seconds']['tlc']} s"
+                print(f"{status} {explore.summary_line(r['explorer'])} [{timing}]", flush=True)
                 for p in r["problems"]:
                     print("   ", p)
                 bad += not r["agree"]
-    print(f"{'FAIL' if bad else 'PASS'} checkers agree on {'all' if not bad else 'not all'} configurations")
+    print(f"{'FAIL' if bad else 'PASS'} checkers agree on {'all' if not bad else 'not all'} "
+          f"configurations with a TLC result")
     return 1 if bad else 0
 
 

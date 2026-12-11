@@ -10,6 +10,9 @@ N="${1:?usage: scripts/gate.sh N}"
 LOG="$ROOT/docs/verification-log.md"
 mkdir -p build
 STAMP="$(date -u '+%Y-%m-%d %H:%M UTC')"
+# Environments checked inline. E0, E1 and E2 finish in about a minute. The heavy torn-write (E1t)
+# and adversary (E3) sweeps are resumable and run with GATE_ENVS=E1t,E3 (CI runs the full set).
+GATE_ENVS="${GATE_ENVS:-E0,E1,E2}"
 RESULTS=()
 FAILED=0
 
@@ -57,6 +60,20 @@ fi
 if [ "$N" -ge 1 ]; then
   run "1.hand-worked traces" py -m unittest discover -s refmodel/tests
   run "1.explorer planted faults" py scripts/planted_faults.py explorer
+fi
+
+# Phase 2: TLA+ specification against the explorer
+if [ "$N" -ge 2 ]; then
+  run "2.checkers agree ($GATE_ENVS)" py scripts/run_checks.py --envs "$GATE_ENVS"
+  run "2.non-vacuity" py scripts/nonvacuity.py
+  run "2.spec planted faults" py scripts/planted_faults.py spec
+fi
+
+# Phase 3: conformance with the upstream C code
+if [ "$N" -ge 3 ]; then
+  run "3.conformance ($GATE_ENVS)" py scripts/conformance.py --envs "$GATE_ENVS" --fast --show 0
+  run "3.sanitizers clean" py scripts/conformance.py --rows R1A1S1 --envs E0,E1 --variants 0 --show 0
+  run "3.shim planted faults" py scripts/planted_faults.py shim
 fi
 
 {

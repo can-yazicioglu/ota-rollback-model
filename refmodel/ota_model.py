@@ -302,15 +302,15 @@ def confirm(s: State, cfg: Config):
     return ops, False
 
 
-def reject(s: State, cfg: Config, reboot: bool):
-    """esp_ota_mark_app_invalid_rollback(_and_reboot). Returns (ops, restart)."""
+def reject(s: State, cfg: Config):
+    """esp_ota_mark_app_invalid_rollback_and_reboot. Returns (ops, restart)."""
     a = active(s.od, cfg)
     if a is None:
         return [], False
     if not rollback_possible(s, cfg) and "reject_without_check" not in cfg.mutants:
         return [], False
     e = Entry(V, s.od[a].seq, INVALID)
-    return [Op("EraseOd", (a,)), Op("ProgOd", (a, e), post=(("rejected",),))], reboot
+    return [Op("EraseOd", (a,)), Op("ProgOd", (a, e), post=(("rejected",),))], True
 
 
 def next_seq(current: int, slot: int) -> int:
@@ -447,16 +447,35 @@ def set_entry(s: State, i: int, e: Entry, cfg: Config) -> State:
 # Normal form and transitions ----------------------------------------------------------------
 
 
+def small(x: int) -> int:
+    """Class of a lone sequence number: 1 and 2 stay, a larger value keeps only its parity (3 or 4)."""
+    return x if x <= 2 else (3 if x % 2 else 4)
+
+
 def normalise_od(od) -> tuple:
-    """Shift sequence numbers by an even amount so that the smaller one is 1 or 2 (model.md 3)."""
+    """Normal form of the sequence numbers (model.md 3).
+
+    It keeps what the modelled code can observe: the parity of each value, the order of the two values,
+    and whether each value is 1, 2 or larger (the code writes the values 1 and 2 when no entry is active).
+    """
     od = list(od)
     vs = [i for i in (0, 1) if od[i].kind == V]
     if len(vs) == 2:
-        d = 2 * ((min(od[0].seq, od[1].seq) - 1) // 2)
-        od = [e._replace(seq=e.seq - d) for e in od]
+        lo, hi = sorted((od[0].seq, od[1].seq))
+        lo2 = small(lo)
+        if hi == lo:
+            hi2 = lo2
+        elif hi <= 2:
+            hi2 = hi
+        elif lo <= 2:
+            hi2 = small(hi)
+        else:
+            hi2 = lo2 + (2 if (hi - lo) % 2 == 0 else 1)
+        new = {lo: lo2, hi: hi2}
+        od = [e._replace(seq=new[e.seq]) for e in od]
     elif len(vs) == 1:
         i = vs[0]
-        od[i] = od[i]._replace(seq=(od[i].seq - 1) % 2 + 1)
+        od[i] = od[i]._replace(seq=small(od[i].seq))
     return tuple(e if e.kind == V else e._replace(seq=0) for e in od)
 
 
@@ -518,11 +537,9 @@ def successors(s: State, cfg: Config):
             if st == PENDING:
                 ops, _ = confirm(s, cfg)
                 out += run_ops(s, ops, cfg, "Confirm", lambda t: t._replace(app=IDLE))
-                for reboot in (True, False):
-                    ops, restart = reject(s, cfg, reboot)
-                    label = "RejectAndReboot" if reboot else "RejectAndStay"
-                    out += run_ops(s, ops, cfg, label,
-                                   lambda t, r=restart: power_off(t) if r else t._replace(app=IDLE))
+                ops, restart = reject(s, cfg)
+                out += run_ops(s, ops, cfg, "RejectAndReboot",
+                               lambda t, r=restart: power_off(t) if r else t._replace(app=IDLE))
             else:
                 out.append(("StateCheck", s._replace(app=IDLE)))
         else:

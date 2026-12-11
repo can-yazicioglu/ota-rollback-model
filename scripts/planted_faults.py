@@ -15,8 +15,10 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "refmodel"))
+sys.path.insert(0, str(ROOT / "scripts"))
 
 import explore  # noqa: E402
+import run_checks  # noqa: E402
 
 # id, layer, fault, how it is caught, detail
 FAULTS = [
@@ -32,6 +34,17 @@ FAULTS = [
     ("P8", "explorer", "crc_covers_state", "test", "TornWrites.test_torn_program_of_new_can_leave_valid"),
     ("P9", "explorer", "no_anti_check", "property", ("R1A1S1", "E2", "", "S1")),
     ("P10", "explorer", "adversary_lowers_efuse", "property", ("R1A1S1", "E3", "", "S3a")),
+    # Spec faults: TLC on the faulty spec must disagree with the clean explorer (a differing state
+    # count, or a property whose verdict flips). The real spec carries none of these faults.
+    ("P11", "spec", "keep_pending", "disagree", ("R1A0S0", "E1", "S3b,S4,D")),
+    ("P12", "spec", "skip_valid_burn", "disagree", ("R1A1S0", "E1", "S3b,S4,D")),
+    ("P13", "spec", "seq_plus_two", "disagree", ("R1A0S0", "E1", "S3b,S4,D")),
+    ("P14", "spec", "no_invalidate", "disagree", ("R1A0S0", "E1", "S3b,S4,D")),
+    # Shim faults: the conformance check must find a difference between the explorer and the C code.
+    ("P15", "shim", "lost_burn", "conformance", ("R1A1S1", "E0,E1,E2")),
+    ("P16", "shim", "ignore_signature", "conformance", ("R1A1S1", "E0,E1,E2,E3")),
+    ("P17", "shim", "skip_body", "conformance", ("R1A1S1", "E0,E1,E2")),
+    ("P18", "shim", "stale_read", "conformance", ("R1A1S1", "E0,E1,E2")),
 ]
 
 
@@ -52,19 +65,65 @@ def run_property(detail, fault):
     return explore.explore(cfg)["verdicts"][prop]["holds"]
 
 
+def _fingerprint(ex):
+    """What a spec fault must leave unchanged: the state count and every verdict."""
+    return (ex["states"], tuple((p, ex["verdicts"][p]["holds"]) for p in ex["verdicts"]))
+
+
+def run_spec(detail, fault):
+    """True when TLC on the (possibly faulty) spec matches the clean explorer. A fault is caught
+    when this returns False: the faulty spec disagrees with the model it is meant to implement."""
+    row, env, ghosts = detail
+    gh = [g for g in ghosts.split(",") if g]
+    clean = explore.explore(explore.parse_row(row, env, ghosts=gh))
+    cfg = explore.parse_row(row, env, mutants=[fault] if fault else [], ghosts=gh)
+    holding = [p for p in clean["verdicts"] if clean["verdicts"][p]["holds"]]
+    tag = f"planted_{fault or 'clean'}_{row}_{env}"
+    res = run_checks.tlc(cfg, [p for p in holding if p != "S3a"], "S3a" in holding, workers=1, tag=tag)
+    if res["states"] != clean["states"] or res["depth"] != clean["depth"]:
+        return False
+    if res["violated"] is not None:  # a property the clean model holds now fails
+        return False
+    return True
+
+
+def run_conformance(detail, fault):
+    """True when the conformance check passes (no difference between the explorer and the C code).
+    A shim fault is caught when this returns False."""
+    row, envs = detail
+    cmd = [sys.executable, "-I", str(ROOT / "scripts" / "conformance.py"), "--rows", row, "--envs", envs,
+           "--fast", "--variants", "0", "--show", "0"]
+    if fault:
+        cmd += ["--shim-fault", fault]
+    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=False)
+    if r.returncode not in (0, 1):
+        raise RuntimeError(f"conformance run failed: {r.stderr[-1500:]}")
+    return r.returncode == 0
+
+
+CHECKS = {"test": run_test, "property": run_property, "disagree": run_spec, "conformance": run_conformance}
+
+
 def main():
-    layers = set(sys.argv[1:]) or {"explorer"}
+    layers = set(sys.argv[1:]) or {"explorer", "spec", "shim"}
     failed = 0
     count = 0
     for fid, layer, fault, how, detail in FAULTS:
         if layer not in layers:
             continue
         count += 1
-        check = run_test if how == "test" else run_property
+        check = CHECKS[how]
         clean, faulty = check(detail, None), check(detail, fault)
         ok = clean and not faulty
         failed += not ok
-        what = detail if how == "test" else f"{detail[3]} in {detail[0]} {detail[1]}"
+        if how == "test":
+            what = detail
+        elif how == "property":
+            what = f"{detail[3]} in {detail[0]} {detail[1]}"
+        elif how == "disagree":
+            what = f"{detail[0]} {detail[1]}"
+        else:
+            what = f"{detail[0]} {detail[1]}"
         print(f"{'PASS' if ok else 'FAIL'} {fid} {layer} {fault}: caught by {how} {what} "
               f"(without fault {'passes' if clean else 'FAILS'}, with fault {'FAILS' if not faulty else 'passes'})")
     if failed:
