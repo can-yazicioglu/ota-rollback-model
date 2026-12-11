@@ -25,7 +25,7 @@ The model covers the second stage bootloader's choice of an application, its wri
 |---|---|---|
 | R | 0 or 1 | `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` (`components/bootloader/Kconfig.app_rollback`) |
 | A | 0 or 1 | `CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK`, which depends on R (`components/bootloader/Kconfig.app_rollback`). A = 1 also means the eFuse field holds more bits than the highest version in the model (`CONFIG_BOOTLOADER_APP_SEC_VER_SIZE_EFUSE_FIELD`, default 16 on most chips). |
-| S | 0 or 1 | `CONFIG_SECURE_BOOT`, which sets both `CONFIG_SECURE_SIGNED_ON_BOOT` and `CONFIG_SECURE_SIGNED_ON_UPDATE` (`components/bootloader/Kconfig.projbuild` lines 449 to 457 and 643). The variants `CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT` and `CONFIG_SECURE_SIGNED_ON_BOOT_NO_SECURE_BOOT` are not modelled. |
+| S | 0 or 1 | `CONFIG_SECURE_BOOT`. Both `CONFIG_SECURE_SIGNED_ON_BOOT` and `CONFIG_SECURE_SIGNED_ON_UPDATE` default on and depend on it (`components/bootloader/Kconfig.projbuild` lines 449 to 457 and 643), so turning on secure boot turns on both signature checks. The variants `CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT` and `CONFIG_SECURE_SIGNED_ON_BOOT_NO_SECURE_BOOT` are not modelled. |
 
 The meaningful rows are R0A0, R1A0 and R1A1, each with S0 and S1: six rows. A factory partition is a parameter of the model that is off in all rows of the minimum set (the anti-rollback documentation says factory and test partitions are not supported with it, `ota.rst` line 211).
 

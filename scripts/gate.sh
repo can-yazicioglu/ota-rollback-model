@@ -23,14 +23,17 @@ py() {
 run() {
   local name="$1"
   shift
-  local out
+  local out last
+  # Strip the absolute repository path so the log stays relative and carries no local directory.
   if out="$("$@" 2>&1)"; then
-    RESULTS+=("| $name | PASS | $(printf '%s' "$out" | tail -n 1 | tr '|' '/') |")
+    last="$(printf '%s' "$out" | tail -n 1 | sed "s|$ROOT/||g" | tr '|' '/')"
+    RESULTS+=("| $name | PASS | $last |")
     echo "PASS $name"
   else
-    RESULTS+=("| $name | FAIL | $(printf '%s' "$out" | tail -n 1 | tr '|' '/') |")
+    last="$(printf '%s' "$out" | tail -n 1 | sed "s|$ROOT/||g" | tr '|' '/')"
+    RESULTS+=("| $name | FAIL | $last |")
     echo "FAIL $name"
-    printf '%s\n' "$out" | tail -n 20 | sed 's/^/    /'
+    printf '%s\n' "$out" | tail -n 20 | sed "s|$ROOT/||g;s/^/    /"
     FAILED=1
   fi
 }

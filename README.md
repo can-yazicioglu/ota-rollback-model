@@ -8,28 +8,31 @@ This is a **design-level model**. It contains no attack and touches no device. T
 
 Two OTA application slots, one OTA data partition of two sectors, and the chip's secure-version eFuse field. The steps are the bootloader's selection of a slot, its writes to the OTA data and to the eFuse, and the OTA API calls an application makes to download, confirm, reject and switch images. Every step cites the ESP-IDF source lines it abstracts (`docs/model.md`).
 
-The OTA data entry of the running slot moves through these states. Rollback and anti-rollback are the transitions marked so.
+How an OTA data entry is born and what state it moves through depends on the rollback switch. A serial-flashed first boot writes a VALID entry directly. An update writes NEW when rollback is on and UNDEF when it is off, and only the rollback-on path has the confirm, reject and abort transitions.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> NEW: set_boot_partition
-    NEW --> PENDING: first boot (rollback on)
+    [*] --> VALID: serial first boot (set_actual_ota_seq)
+    [*] --> NEW: update, rollback on (set_boot_partition)
+    [*] --> UNDEF: update, rollback off (set_boot_partition)
+    NEW --> PENDING: first boot marks it pending
     PENDING --> VALID: app confirms
     PENDING --> INVALID: app rejects and reboots
     PENDING --> ABORTED: reset before confirm, next boot
-    NEW --> VALID: first boot (rollback off)
+    UNDEF --> [*]: bootable, nothing more happens
     VALID --> [*]
     INVALID --> [*]
     ABORTED --> [*]
     note right of VALID
         with anti-rollback, confirming
-        burns the chip's secure version
+        (or the first boot) burns the
+        chip's secure version
     end note
 ```
 
 ## Results
 
-Six build configurations, written R?A?S? for rollback, anti-rollback and secure boot. Five environments: E0 nominal, E1 power loss between operations, E1t power loss during an operation (a torn write), E2 one image becomes unloadable, E3 an adversary rewrites the flash before every boot. Each cell lists the properties that **fail** there. The properties are S1 (no version below the chip runs), S2 (only signed images run), S3a (the chip's version never falls), S3b (it only rises to a confirmed version), S4 (an aborted new app does not silently return), S5 (every boot finds an app), D (no downgrade below the highest accepted version).
+Six build configurations, written R?A?S? for rollback, anti-rollback and secure boot. Five environments: E0 nominal, E1 power loss between operations, E1t power loss during an operation (a torn write), E2 one image becomes unloadable, E3 an adversary rewrites the flash before every boot. Each cell lists the properties that **fail** there. The properties are S1 (no version below the chip runs), S2 (only signed images run), S3a (the chip's version never falls), S3b (it rises only to a confirmed version, the initial value or the documented first boot), S4 (an aborted new app does not silently return), S5 (every boot finds an app), D (no downgrade below the highest accepted version).
 
 | Config | E0 | E1 | E1t | E2 | E3 |
 |---|---|---|---|---|---|

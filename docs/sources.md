@@ -50,9 +50,9 @@ C. Yazıcıoğlu, `firmware-hardening-census-showcase`, tag `v1.0.1`, commit `48
 
 | File | Mark | Taken from it |
 |---|---|---|
-| `results/items_tier1.md` | read in full | items B1 (hardware secure boot), B2 and B2a (signed images without secure boot), B4 (anti-rollback) |
-| `results/numbers.json` | read in part (items B1, B2, B2a, B4) | the same items with their intervals |
-| `catalogue/esp-idf.json` | read in part (items B1, B2a, B4) | which Kconfig symbols each item reads |
+| `results/items_tier1.md` | read in full | item B1 (hardware secure boot), item B2 (signed application images without hardware secure boot), item B4 (anti-rollback of the application) |
+| `results/numbers.json` | read in part (items B1, B2, B4) | the same items with their intervals |
+| `catalogue/esp-idf.json` | read in part (items B1, B2, B4) | which Kconfig symbols each item reads |
 | `docs/method-analysis.md` | read in part | an item that cannot be set in a configuration is not applicable |
 | `scripts/check_prose.sh` | read in full | reused, with its licence header, as `scripts/check_prose.sh` |
 

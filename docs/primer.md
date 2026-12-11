@@ -39,4 +39,4 @@ Take the simplest configuration: rollback and anti-rollback on, signature checks
 
 At no point did an application with a version below the chip's version run (S1), the chip's version never decreased (S3a), and it only rose to a version an application confirmed or the first-boot rule set (S3b). `scripts/trace.py` prints this exact trace under the name `normal-update` and replays it through the model to show it is a real path.
 
-Now change step 4: the application is reset before it confirms. On the next boot the bootloader sees slot 1's entry still PENDING, marks it ABORTED, and rolls back to slot 0 (version 1). This is the rollback the whole mechanism exists for, and `scripts/trace.py` prints it as `rollback`.
+Now change step 4: the application is reset before it confirms. On the next boot the bootloader sees slot 1's entry still PENDING, marks it ABORTED, and rolls back to slot 0 (version 1). This abort is one way the rollback happens. A related one, where the application instead rejects itself on its first boot (marking its entry INVALID) and reboots to the old app, is what `scripts/trace.py` prints under the name `rollback`.

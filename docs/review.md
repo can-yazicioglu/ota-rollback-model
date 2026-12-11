@@ -15,3 +15,18 @@ Outcome: no material defect. No modelling error, no vacuous or misstated propert
 5. Dead fault branch in the specification. The `adversary_lowers_efuse` hook in `spec/OtaRollback.tla` was not driven by any TLC check. Fixed: kept it, because the specification is a faithful twin of the explorer that carries the same fault, and added a comment explaining that the fault is exercised against the explorer (planted fault P10) and not through TLC, which would need the separately run E3 pass.
 6. Personal reference. A Makefile comment named an individual. Fixed: reworded to name no one. The author attribution in `CITATION.cff` and `NOTICE`, and the citation of the author's own census work in `docs/sources.md`, are ordinary and were kept.
 7. One word, two meanings. "Configuration" meant both the 30 row-and-environment cells and the 48 result files. Fixed: `scripts/sweep_summary.py` now says "configuration runs" for the 48.
+
+## Round 2
+
+Scope: a close, sentence-by-sentence fact-check of `README.md`, `docs/primer.md` and `docs/model.md` against the ESP-IDF source at v6.1.1 and `ota.rst`, plus a repeat pass for conduct, hygiene and overclaiming. Every line-number citation that was opened by hand was correct, the "normal-update" trace and the primer's hand trace reproduce exactly, the configuration table is internally consistent, and the hygiene and scope language holds.
+
+Outcome: two material prose or diagram inaccuracies and four minor items, all fixed:
+
+1. (material) The README state diagram showed `NEW -> VALID` for a first boot with rollback off, and omitted UNDEF. With rollback off an update writes the entry UNDEF, not NEW (`set_new_state_otadata`, `ota.c` line 133), and nothing turns it VALID at boot, since the NEW to PENDING and VALID burn steps are all under the rollback or anti-rollback guards. Fixed: redrew the diagram so a serial first boot goes straight to VALID, an update writes NEW when rollback is on and UNDEF when it is off, and only the rollback-on path carries the confirm, reject and abort transitions. UNDEF is now shown.
+2. (material) `docs/primer.md` described the reset-before-confirm case (entry becomes ABORTED) and then said `scripts/trace.py` prints it as `rollback`, but the `rollback` scenario is the reject-and-reboot case (entry becomes INVALID). Fixed: the primer now says the abort is one way the rollback happens, and that the `rollback` scenario is the related reject-and-reboot case.
+3. (minor) The verification log carried an absolute local path in an auto-generated failure line. Fixed: `scripts/gate.sh` now strips the repository path from the output it records, and the log was regenerated from fresh passing runs, so it holds no local path.
+4. (minor) `docs/sources.md` attributed the signed-images figure to items "B2 and B2a", while B2a is a different sub-item. Fixed: the figure is attributed to item B2, matching `docs/model.md` and `docs/claims.md`.
+5. (minor) `docs/model.md` said secure boot "sets both" signature options. Fixed: reworded to say they default on and depend on it, so turning on secure boot turns on both.
+6. (minor) The README gloss of S3b named only the confirmed-version case. Fixed: it now also names the initial value and the documented first boot.
+
+No conduct, hygiene, overclaim or scope issue was found in either round.
