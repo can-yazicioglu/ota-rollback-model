@@ -135,6 +135,9 @@ def main(argv=None):
         plan = [p for p in plan if p[2] == args.row]
     if args.env:
         plan = [p for p in plan if p[3] == args.env]
+    if not plan:
+        print("normal-form validation: no configuration matched the filters (the plan covers E0, E1 and E2)")
+        return 1
 
     # Two-slot non-factory verdicts are the baseline the extended configurations are pinned to. On
     # E0, E1 and E2 a factory partition changes no verdict (it only helps S5 under the E3 adversary),
