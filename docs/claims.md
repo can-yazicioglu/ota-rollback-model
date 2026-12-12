@@ -11,12 +11,13 @@ One row per factual statement or number in the README and the docs, with what ba
 | Properties | 7 | automatic `properties=7` |
 | Secure versions in the model | 3 (0, 1, 2) | automatic `versions=3` |
 | Row and environment combinations | 30 | automatic `configurations=30` |
-| Planted faults, total | 23 | automatic `planted-faults=23` |
+| Planted faults, total | 25 | automatic `planted-faults=25` |
 | Planted faults in the explorer | 10 | automatic `planted-explorer=10` |
 | Planted faults in the specification | 4 | automatic `planted-spec=4` |
 | Planted faults in the shim | 4 | automatic `planted-shim=4` |
 | Planted faults in the liveness check | 2 | automatic `planted-liveness=2` |
 | Planted faults in the S1 proof | 3 | automatic `planted-proof=3` |
+| Planted faults in the extended conformance | 2 | automatic `planted-ext=2` |
 
 ## Facts tied to the source
 
@@ -40,3 +41,4 @@ One row per factual statement or number in the README and the docs, with what ba
 | The explorer and TLC agree on E3 for the two no-rollback rows, and a longer run extends the E3 TLC pass to the rollback rows | `scripts/run_checks.py` with `--no-prop-reruns`, run by `make sweep`, recorded in `docs/verification-log.md`, with the conformance check covering every E3 case regardless |
 | The liveness property L1 holds under fair booting for every row and environment, and both checkers agree on it | `refmodel/liveness.py` (a fair-cycle search) and the property L1Fair of `spec/OtaRollback.tla`, compared by `scripts/run_liveness.py`, with its non-vacuity cases |
 | An inductive invariant proves S1 for the anti-rollback rows without a bound on the version numbers | `proofs/s1_invariant.py`, proved with z3, its boot encoding cross-checked against the reference model on every flash content with versions 0 to 3 and sequence numbers 1 to 5 |
+| The three-slot and factory boot steps agree with the upstream C code | `scripts/conformance_ext.py` compares the explorer with the upstream boot selection and loader, compiled unchanged with three OTA slots or a factory partition, on every reachable boot input over E0, E1 and E2 (and the factory rows over E3 in the sweep) |

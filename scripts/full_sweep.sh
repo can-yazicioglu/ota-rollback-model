@@ -45,6 +45,13 @@ inv_out="$($PY proofs/s1_invariant.py prove 2>&1 && $PY proofs/s1_invariant.py c
 inv_tail="$(printf '%s' "$inv_out" | tail -n 1)"
 printf '%s\n' "$inv_out" | tail -n 3
 
+echo "== extended boot conformance: three slots and factory, E0 E1 E2 (three variants) plus factory E3 =="
+ext_out="$($PY scripts/conformance_ext.py --envs E0,E1,E2 --variants 0,1,2 --show 0 2>&1; $PY scripts/conformance_ext.py --configs R0A0S0-fac,R1A0S1-fac --envs E3 --variants 0 --show 0 2>&1)"
+ext_tail="$(printf '%s' "$ext_out" | tail -n 1)"
+printf '%s\n' "$ext_out" | tail -n 8
+echo "== extended planted faults =="
+$PY scripts/planted_faults.py ext
+
 echo "== configuration table (every row and environment required) =="
 table_out="$($PY scripts/sweep_summary.py --require-full 2>&1)"
 table_tail="$(printf '%s' "$table_out" | tail -n 1)"
@@ -60,6 +67,7 @@ printf '%s\n' "$table_out" | tail -n 3
   echo "- configuration table: $(printf '%s' "$table_tail" | tr '|' '/')"
   echo "- explorer vs TLC: full on E0, E1, E1t, E2 (all rows). On E3 one TLC pass per configuration where it fits in the time available, the rest left to the explorer and the conformance check."
   echo "- liveness L1: explorer and TLC agree on E0, E1, E1t, E2 (all rows) and on E3 where a TLC pass fits, the rest from the explorer: $(printf '%s' "$inv_tail" | tr '|' '/')"
+  echo "- extended boot conformance (three slots and factory) against the upstream C code: $(printf '%s' "$ext_tail" | tr '|' '/')"
 } >> "$LOG"
 
 printf '%s\n' "$conf_tail" | grep -q "^PASS" && printf '%s\n' "$table_tail" | grep -q "agree"

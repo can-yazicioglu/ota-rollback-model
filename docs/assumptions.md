@@ -12,7 +12,8 @@ Everything the model takes for granted. A property proved here holds only where 
 
 ## The flash contents and the OTA data
 
-6. **The partition table is fixed and valid:** two OTA application slots and one OTA data partition of two sectors, no factory and no test partition. The model does not cover a corrupt or rewritten partition table.
+6. **The partition table is fixed and valid:** two OTA application slots (three in the three-slot extension) and one OTA data partition of two sectors, no test partition. The minimum set has no factory partition, as anti-rollback requires. The extension adds a factory partition on the rows without anti-rollback. The model does not cover a corrupt or rewritten partition table.
+6a. **The factory partition is intact (extension only).** Where a factory partition is present it holds a fixed signed and loadable image that no step changes, and that the E3 adversary does not rewrite. So a result that a factory partition guarantees availability is a result under this assumption. An adversary who can also erase or rewrite the factory partition is not modelled.
 7. **An incomplete sequence number never matches an incomplete CRC.** A torn write of the `ota_seq` field, or of the CRC field, leaves an entry that the code reads as a CRC mismatch. The model assumes the torn bytes do not by accident satisfy the CRC (`docs/model.md`, section 6). A CRC is 32 bits, so a chance match has probability about 2 to the power -32.
 8. **An erased entry is never read as belonging to a slot.** `esp_ota_get_state_partition` (`ota.c` lines 1282 to 1314) does not test for an erased sequence number before it computes a slot, so an erased entry whose CRC field happened to hold the CRC of `0xFFFFFFFF` would be read as slot 0. The model assumes this does not happen. The erased CRC field is all ones, which is not that value.
 

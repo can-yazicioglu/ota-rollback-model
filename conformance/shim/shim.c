@@ -169,7 +169,7 @@ static uint8_t *flash_ptr(uint32_t addr, uint32_t len)
     if (addr >= SHIM_OTADATA_ADDR && len <= SHIM_OTADATA_SIZE && addr - SHIM_OTADATA_ADDR <= SHIM_OTADATA_SIZE - len) {
         return shim_dev->otadata + (addr - SHIM_OTADATA_ADDR);
     }
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < SHIM_NPART; k++) {
         uint32_t base = SHIM_SLOT_ADDR(k);
         if (addr >= base && len <= SHIM_SLOT_SIZE && addr - base <= SHIM_SLOT_SIZE - len) {
             return shim_dev->slot[k] + (addr - base);
@@ -213,7 +213,7 @@ static void flash_erase(uint32_t addr, uint32_t len)
             return;
         }
     }
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < SHIM_SLOTS; k++) {
         if (addr == SHIM_SLOT_ADDR(k) && len == SHIM_SLOT_SIZE) {
             log_op("EraseSlot %d", k);
             return;
@@ -237,7 +237,7 @@ static void flash_program(uint32_t addr, const void *src, uint32_t len)
             return;
         }
     }
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < SHIM_SLOTS; k++) {
         if (addr == SHIM_SLOT_ADDR(k)) {
             esp_app_desc_t d;
             memcpy(&d, shim_dev->slot[k] + SHIM_DESC_OFFSET, sizeof d);
@@ -258,7 +258,7 @@ static void flash_program(uint32_t addr, const void *src, uint32_t len)
 
 static int slot_at(uint32_t addr, uint32_t size)
 {
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < SHIM_NPART; k++) {
         if (addr == SHIM_SLOT_ADDR(k) && size == SHIM_SLOT_SIZE) {
             return k;
         }
@@ -428,7 +428,9 @@ esp_err_t bootloader_load_image(const esp_partition_pos_t *part, esp_image_metad
         return ESP_FAIL;
     }
 #endif
-    shim_loaded_slot = k;
+    /* The factory image is stored one index past the OTA slots. Report its boot as the factory
+     * index -1, as the model does, not as its storage index. */
+    shim_loaded_slot = (SHIM_FACTORY && k == SHIM_FACTORY_SLOT) ? -1 : k;
     return ESP_OK;
 }
 

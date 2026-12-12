@@ -12,11 +12,25 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* The number of OTA app partitions, and whether a factory partition is present. Set at build time
+ * by conformance/build.sh (-DSHIM_SLOTS, -DSHIM_FACTORY). The default is the two-slot layout. The
+ * factory partition is stored one index past the OTA slots, at SHIM_SLOT_ADDR(SHIM_SLOTS). */
+#ifndef SHIM_SLOTS
+#define SHIM_SLOTS 2
+#endif
+#ifndef SHIM_FACTORY
+#define SHIM_FACTORY 0
+#endif
+#define SHIM_MAX_SLOTS 3
+#define SHIM_NPART (SHIM_SLOTS + SHIM_FACTORY)  /* OTA slots plus the factory, each with its own storage */
+#define SHIM_FACTORY_SLOT SHIM_SLOTS            /* the storage index of the factory image */
+
 #define SHIM_SECTOR 0x1000u
 #define SHIM_OTADATA_ADDR 0xD000u
 #define SHIM_OTADATA_SIZE (2u * SHIM_SECTOR)
 #define SHIM_SLOT_SIZE (2u * SHIM_SECTOR)
 #define SHIM_SLOT_ADDR(k) (0x10000u + 0x10000u * (uint32_t)(k))
+#define SHIM_FACTORY_ADDR SHIM_SLOT_ADDR(SHIM_FACTORY_SLOT)
 
 /* Layout of an image inside its slot. The real loader checks a hash and a signature over the
  * whole image. The shim checks two marker words instead: one written with the first sector of
@@ -32,7 +46,7 @@
 
 typedef struct {
     uint8_t otadata[SHIM_OTADATA_SIZE];
-    uint8_t slot[2][SHIM_SLOT_SIZE];
+    uint8_t slot[SHIM_MAX_SLOTS][SHIM_SLOT_SIZE]; /* OTA slots 0..SHIM_SLOTS-1, then the factory image */
     uint32_t efuse_secver; /* the SECURE_VERSION eFuse field, one bit per version */
 } shim_device_t;
 

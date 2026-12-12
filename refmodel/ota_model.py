@@ -11,6 +11,7 @@ Section numbers in comments refer to docs/model.md.
 
 from __future__ import annotations
 
+import itertools
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
@@ -55,6 +56,12 @@ class Image(NamedTuple):
 EMPTY = None  # a slot without a readable app description
 ERASED = Entry(E, 0, UNDEF)
 
+# The factory partition, used only without anti-rollback (ESP-IDF does not support a factory or
+# test partition with anti-rollback, ota.rst). It is a fixed signed and loadable image, assumed
+# intact in every environment (docs/assumptions.md): the model does not update or corrupt it, and
+# the E3 adversary rewrites the OTA app slots and the OTA data but not the factory partition.
+FACTORY_IMAGE = Image(0, True, True)
+
 
 class State(NamedTuple):
     phase: int
@@ -81,16 +88,27 @@ class Config:
     chip_init: int = 0
     mutants: frozenset = field(default_factory=frozenset)
     ghosts: frozenset = frozenset({"S3b", "S4", "D"})  # properties whose ghost variables are tracked
+    slots: int = 2  # number of OTA app partitions (the OTA data always has two entries)
+    factory: bool = False  # a factory partition is present
 
     def __post_init__(self):
         if self.A and not self.R:
             raise ValueError("anti-rollback needs rollback")
         if self.env not in ENVIRONMENTS:
             raise ValueError(f"unknown environment {self.env}")
+        if self.slots not in (2, 3):
+            raise ValueError("the model has two or three OTA slots")
+        if self.factory and self.A:
+            raise ValueError("ESP-IDF does not support a factory partition with anti-rollback")
 
     @property
     def name(self):
-        return f"R{int(self.R)}A{int(self.A)}S{int(self.S)}"
+        base = f"R{int(self.R)}A{int(self.A)}S{int(self.S)}"
+        if self.slots != 2:
+            base += f"-{self.slots}slot"
+        if self.factory:
+            base += "-fac"
+        return base
 
 
 # Operations (model.md section 4). Each is a tuple whose first element is its name.
@@ -106,11 +124,12 @@ class Op(NamedTuple):
 
 
 def initial_state(cfg: Config) -> State:
+    img = (Image(FIRST_IMAGE_VERSION, True, True),) + (EMPTY,) * (cfg.slots - 1)
     return State(
         phase=OFF, run=0, app=START,
-        img=(Image(FIRST_IMAGE_VERSION, True, True), EMPTY),
+        img=img,
         od=(ERASED, ERASED),
-        chip=cfg.chip_init, started=False, aborted=(False, False),
+        chip=cfg.chip_init, started=False, aborted=(False,) * cfg.slots,
         allowed=1 << cfg.chip_init, acc=-1, dg=False, corr=0, wr=False,
     )
 
@@ -118,9 +137,16 @@ def initial_state(cfg: Config) -> State:
 # Small helpers that mirror single upstream functions -----------------------------------
 
 
-def slot_of(e: Entry) -> int:
-    """The OTA slot an entry selects, (ota_seq - 1) % 2 with two slots."""
-    return (e.seq - 1) % 2
+def slot_of(e: Entry, slots: int = 2) -> int:
+    """The OTA slot an entry selects, (ota_seq - 1) % ota_app_count."""
+    return (e.seq - 1) % slots
+
+
+def image_at(s: State, k: int, cfg: Config):
+    """The image at a partition index: the factory image at the factory index -1, else an OTA slot."""
+    if k < 0:
+        return FACTORY_IMAGE if cfg.factory else EMPTY
+    return s.img[k]
 
 
 def is_invalid(e: Entry) -> bool:
@@ -157,12 +183,13 @@ def check_anti(s: State, k: int, chip: int, cfg: Config) -> bool:
     """check_anti_rollback: always true without anti-rollback."""
     if not cfg.A or "no_anti_check" in cfg.mutants:
         return True
-    return readable(s.img[k]) and s.img[k].v >= chip
+    im = image_at(s, k, cfg)
+    return readable(im) and im.v >= chip
 
 
 def loads(s: State, k: int, chip: int, cfg: Config) -> bool:
     """try_load_partition: loadable, signed if S, and with A the re-check of the version after loading."""
-    im = s.img[k]
+    im = image_at(s, k, cfg)
     if im is EMPTY or not im.ok:
         return False
     if cfg.S and not im.s:
@@ -174,15 +201,15 @@ def loads(s: State, k: int, chip: int, cfg: Config) -> bool:
 
 def verifies(s: State, k: int, cfg: Config) -> bool:
     """esp_image_verify on a slot (image_validate): loadable, and signed if signature checks are on."""
-    im = s.img[k]
+    im = image_at(s, k, cfg)
     return im is not EMPTY and im.ok and (im.s or not cfg.S)
 
 
-def state_of_partition(s: State, k: int):
+def state_of_partition(s: State, k: int, cfg: Config):
     """esp_ota_get_state_partition: first entry, 0 then 1, whose slot is k and whose CRC matches."""
     for i in (0, 1):
         e = s.od[i]
-        if e.kind == V and slot_of(e) == k:
+        if e.kind == V and slot_of(e, cfg.slots) == k:
             return e.st
     return None
 
@@ -213,12 +240,15 @@ def boot(s: State, cfg: Config):
                 od[i] = od[i]._replace(st=ABORTED)
                 ops += [Op("EraseOd", (i,)), Op("ProgOd", (i, od[i]))]
 
-    # 3. Selection.
+    # 3. Selection. boot_index starts at the factory index (util.c line 378).
     a = None
     if not cfg.A:
         if is_invalid(od[0]) and is_invalid(od[1]):
-            start = 0  # no factory partition
-            initial = od[0].kind in (E, B) and od[1].kind in (E, B)
+            if cfg.factory:
+                start = -1  # default to the factory image, no ota_seq write (util.c lines 408 to 410)
+            else:
+                start = 0
+                initial = od[0].kind in (E, B) and od[1].kind in (E, B)
         else:
             a = active(tuple(od), cfg)
             start = -1 if a is None else None
@@ -227,39 +257,39 @@ def boot(s: State, cfg: Config):
             initial = True
             start = -1
         else:
-            ok = tuple(is_valid(od[i]) and check_anti(s, slot_of(od[i]), chip, cfg) for i in (0, 1))
+            ok = tuple(is_valid(od[i]) and check_anti(s, slot_of(od[i], cfg.slots), chip, cfg) for i in (0, 1))
             a = select(tuple(od), ok, cfg)
             start = -1 if a is None else None
 
     # 4. The active entry.
     if a is not None:
-        start = slot_of(od[a]) if "wrong_parity" not in cfg.mutants else od[a].seq % 2
+        start = slot_of(od[a], cfg.slots) if "wrong_parity" not in cfg.mutants else od[a].seq % cfg.slots
         if cfg.R and od[a].st == NEW and "new_not_pending" not in cfg.mutants:
             od[a] = od[a]._replace(st=PENDING)
             ops += [Op("EraseOd", (a,)), Op("ProgOd", (a, od[a]))]
             pending_slot = start
-        if cfg.A and od[a].st == VALID and readable(s.img[start]):
-            b = burn_op(s.img[start].v, chip, cfg=cfg)
+        if cfg.A and od[a].st == VALID and readable(image_at(s, start, cfg)):
+            b = burn_op(image_at(s, start, cfg).v, chip, cfg=cfg)
             if b:
-                chip = s.img[start].v
+                chip = image_at(s, start, cfg).v
             ops += b
 
-    # 5. Loading loop: start index down to the factory index, then upwards.
-    order = [k for k in range(start, -1, -1)] + [k for k in range(start + 1, 2)]
+    # 5. Loading loop: from the start index down to the factory index, then upwards.
+    order = [k for k in range(start, -2, -1)] + [k for k in range(start + 1, cfg.slots)]
     for k in order:
-        if k < 0:
-            continue  # the factory index has no partition here
+        if k < 0 and not cfg.factory:
+            continue  # no factory partition
         if check_anti(s, k, chip, cfg) and loads(s, k, chip, cfg):
-            if initial and "no_first_boot_write" not in cfg.mutants:
+            if initial and k >= 0 and "no_first_boot_write" not in cfg.mutants:
                 e0 = Entry(V, k + 1, VALID)
                 pre = ()
                 if cfg.A and not s.wr:
-                    pre = (("allow", s.img[k].v),)  # documented first boot (S3b)
+                    pre = (("allow", image_at(s, k, cfg).v),)  # documented first boot (S3b)
                 ops += [Op("EraseOd", (0,), pre), Op("ProgOd", (0, e0))]
                 if cfg.A:
-                    b = burn_op(s.img[k].v, chip, cfg=cfg)
+                    b = burn_op(image_at(s, k, cfg).v, chip, cfg=cfg)
                     if b:
-                        chip = s.img[k].v
+                        chip = image_at(s, k, cfg).v
                     ops += b
             return ops, ("run", k, pending_slot == k), {"start": start, "initial": initial}
     return ops, ("noapp",), {"start": start, "initial": initial}
@@ -275,11 +305,13 @@ def rollback_possible(s: State, cfg: Config) -> bool:
     if a is None:
         return False
     last = 1 - a
+    if not cfg.A and not ok[last] and cfg.factory:
+        return True  # the factory image is loadable (esp_ota_check_rollback_is_possible, factory branch)
     if ok[last]:
-        k = slot_of(s.od[last])
+        k = slot_of(s.od[last], cfg.slots)
         if verifies(s, k, cfg):
             if cfg.A:
-                return readable(s.img[k]) and s.img[k].v >= s.chip
+                return readable(image_at(s, k, cfg)) and image_at(s, k, cfg).v >= s.chip
             return True
     return False
 
@@ -289,7 +321,7 @@ def confirm(s: State, cfg: Config):
     a = active(s.od, cfg)
     if a is None or s.od[a].st == VALID:
         return [], False
-    v_run = s.img[s.run].v
+    v_run = running_image(s).v
     e = Entry(V, s.od[a].seq, VALID)
     ops = [
         Op("EraseOd", (a,), pre=(("allow", v_run),)),
@@ -311,23 +343,23 @@ def reject(s: State, cfg: Config):
     return [Op("EraseOd", (a,)), Op("ProgOd", (a, e), post=(("rejected",),))], True
 
 
-def next_seq(current: int, slot: int) -> int:
-    """compute_ota_seq_for_target_slot with two slots."""
-    base = (slot + 1) % 2
+def next_seq(current: int, slot: int, slots: int = 2) -> int:
+    """compute_ota_seq_for_target_slot: the smallest base + i * ota_app_count above current."""
+    base = (slot + 1) % slots
     i = 0
-    while current > base + 2 * i:
+    while current > base + slots * i:
         i += 1
-    return base + 2 * i
+    return base + slots * i
 
 
 def rewrite_ota_data(s: State, slot: int, cfg: Config):
     """esp_rewrite_ota_data: operations that make the bootloader select slot next."""
     a = active(s.od, cfg)
     if a is not None:
-        if slot_of(s.od[a]) == slot:
+        if slot_of(s.od[a], cfg.slots) == slot:
             n, seq = a, s.od[a].seq
         else:
-            n, seq = 1 - a, next_seq(s.od[a].seq, slot)
+            n, seq = 1 - a, next_seq(s.od[a].seq, slot, cfg.slots)
     else:
         n, seq = 0, slot + 1
     e = Entry(V, seq, NEW if cfg.R else UNDEF)
@@ -338,7 +370,7 @@ def set_boot(s: State, k: int, cfg: Config):
     """esp_ota_set_boot_partition on slot k. Returns (ops, success)."""
     if not verifies(s, k, cfg):
         return [], False
-    if cfg.A and s.img[k].v < s.chip:
+    if cfg.A and image_at(s, k, cfg).v < s.chip:
         return [Op("EraseSlot", (k,))], False
     return rewrite_ota_data(s, k, cfg), True
 
@@ -483,13 +515,18 @@ def normalise(s: State, cfg: Config) -> State:
     if s.phase != RUN:
         s = s._replace(run=0, app=START, started=False)
     if cfg.env == "E3" and s.phase == OFF:
-        s = s._replace(img=(EMPTY, EMPTY), od=(ERASED, ERASED))  # the adversary writes the flash anyway
+        s = s._replace(img=(EMPTY,) * cfg.slots, od=(ERASED, ERASED))  # the adversary writes the flash anyway
     return s
+
+
+def running_image(s: State):
+    """The image the device runs: the factory image when the running index is the factory index -1."""
+    return FACTORY_IMAGE if s.run < 0 else s.img[s.run]
 
 
 def power_off(s: State) -> State:
     """The device stops (reset, restart or power loss). A started-new app that did not confirm is aborted."""
-    if s.phase == RUN and s.started:  # started is only ever true when S4 is tracked
+    if s.phase == RUN and s.started and s.run >= 0:  # started is only ever true when S4 is tracked
         ab = list(s.aborted)
         ab[s.run] = True
         s = s._replace(aborted=tuple(ab))
@@ -518,7 +555,7 @@ def successors(s: State, cfg: Config):
     out = []
     if s.phase == OFF:
         if cfg.env == "E3":
-            for f_img, f_od in adversary_flash():
+            for f_img, f_od in adversary_flash(cfg.slots):
                 f = s._replace(img=f_img, od=f_od, wr=s.wr or ("S3b" in cfg.ghosts and f_od != (ERASED, ERASED)))
                 out += boot_successors(f, cfg, "AdversaryWritesFlash, Boot")
             if "adversary_lowers_efuse" in cfg.mutants and s.chip > 0:
@@ -531,7 +568,7 @@ def successors(s: State, cfg: Config):
     else:
         out.append(("Reset", power_off(s)))
         if s.app == START:
-            st = state_of_partition(s, s.run)
+            st = state_of_partition(s, s.run, cfg)
             if st == PENDING:
                 ops, _ = confirm(s, cfg)
                 out += run_ops(s, ops, cfg, "Confirm", lambda t: t._replace(app=IDLE))
@@ -541,13 +578,17 @@ def successors(s: State, cfg: Config):
             else:
                 out.append(("StateCheck", s._replace(app=IDLE)))
         else:
-            o = 1 - s.run
-            for v in VERSIONS:
-                ops, ok = update(s, o, v, cfg)
-                out += run_ops(s, ops, cfg, f"Update(v{v})",
+            for o in range(cfg.slots):
+                if o == s.run:
+                    continue  # an update targets a non-running OTA slot
+                tag = "" if cfg.slots == 2 else f" slot {o}"
+                for v in VERSIONS:
+                    ops, ok = update(s, o, v, cfg)
+                    out += run_ops(s, ops, cfg, f"Update(v{v}){tag}",
+                                   lambda t, ok=ok: power_off(t) if ok else t)
+                ops, ok = set_boot(s, o, cfg)
+                out += run_ops(s, ops, cfg, f"SwitchTo{'Other' if cfg.slots == 2 else f' slot {o}'}",
                                lambda t, ok=ok: power_off(t) if ok else t)
-            ops, ok = set_boot(s, o, cfg)
-            out += run_ops(s, ops, cfg, "SwitchToOther", lambda t, ok=ok: power_off(t) if ok else t)
     return [(label, normalise(t, cfg)) for label, t in out]
 
 
@@ -562,7 +603,7 @@ def boot_successors(s: State, cfg: Config, label: str):
         if "S4" in cfg.ghosts:
             t = t._replace(started=started)
         if "D" in cfg.ghosts:
-            v = t.img[k].v
+            v = image_at(t, k, cfg).v
             t = t._replace(dg=t.dg or v < t.acc, acc=t.acc if cfg.R else max(t.acc, v))
         return t
 
@@ -571,7 +612,7 @@ def boot_successors(s: State, cfg: Config, label: str):
 
 def update(s: State, o: int, v: int, cfg: Config):
     """esp_ota_begin, esp_ota_write, esp_ota_end and esp_ota_set_boot_partition on slot o."""
-    if cfg.R and state_of_partition(s, s.run) == PENDING and "update_ignores_pending" not in cfg.mutants:
+    if cfg.R and state_of_partition(s, s.run, cfg) == PENDING and "update_ignores_pending" not in cfg.mutants:
         return [], False
     ops = [Op("EraseSlot", (o,))]
     t = apply(s, ops[0], cfg)
@@ -579,7 +620,7 @@ def update(s: State, o: int, v: int, cfg: Config):
         a = active(t.od, cfg)
         if a is not None:
             i = 1 - a
-            if t.od[i].kind == V and slot_of(t.od[i]) != s.run:
+            if t.od[i].kind == V and slot_of(t.od[i], cfg.slots) != s.run:
                 ops.append(Op("EraseOd", (i,)))
                 t = apply(t, ops[-1], cfg)
     ops += [Op("ProgHead", (o, v)), Op("ProgRest", (o,))]
@@ -589,13 +630,14 @@ def update(s: State, o: int, v: int, cfg: Config):
 
 
 def environment(s: State, cfg: Config):
-    """Image corruption while the device is off (E2)."""
+    """Image corruption while the device is off (E2). E2 keeps at least one loadable image, so a
+    slot is corrupted only when another OTA slot stays loadable or a factory partition is present."""
     out = []
     if cfg.env == "E2" and s.corr == 0:
-        for k in (0, 1):
-            im, other = s.img[k], s.img[1 - k]
-            if im is not EMPTY and im.ok and other is not EMPTY and other.ok:
-                for new in (im._replace(ok=False), EMPTY):
+        loadable = {k for k in range(cfg.slots) if s.img[k] is not EMPTY and s.img[k].ok}
+        for k in sorted(loadable):
+            if (loadable - {k}) or cfg.factory:
+                for new in (s.img[k]._replace(ok=False), EMPTY):
                     img = list(s.img)
                     img[k] = new
                     out.append((f"Corrupt(slot {k})", s._replace(img=tuple(img), corr=1)))
@@ -613,18 +655,18 @@ ADVERSARY_ENTRIES = ((Entry(E, 0, PENDING), Entry(E, 0, UNDEF), Entry(B, 0, PEND
                      + tuple(Entry(V, q, st) for q in ADVERSARY_SEQS for st in (NEW, PENDING, VALID, INVALID, UNDEF)))
 
 
-def adversary_flash():
-    """Every flash content the adversary can write, with sequence numbers in normal form, once each."""
+def adversary_flash(slots: int = 2):
+    """Every flash content the adversary can write, with sequence numbers in normal form, once each.
+    The adversary writes the OTA app slots and the two OTA data entries, not the factory partition."""
     seen = set()
-    for i0 in ADVERSARY_IMAGES:
-        for i1 in ADVERSARY_IMAGES:
-            for e0 in ADVERSARY_ENTRIES:
-                for e1 in ADVERSARY_ENTRIES:
-                    od = normalise_od((e0, e1))
-                    key = (i0, i1, od)
-                    if key not in seen:
-                        seen.add(key)
-                        yield (i0, i1), od
+    for imgs in itertools.product(ADVERSARY_IMAGES, repeat=slots):
+        for e0 in ADVERSARY_ENTRIES:
+            for e1 in ADVERSARY_ENTRIES:
+                od = normalise_od((e0, e1))
+                key = (imgs, od)
+                if key not in seen:
+                    seen.add(key)
+                    yield imgs, od
 
 
 # Properties (model.md section 7) -------------------------------------------------------------
@@ -635,13 +677,13 @@ PROPERTIES = ("S1", "S2", "S3a", "S3b", "S4", "S5", "D")
 def holds(prop: str, s: State) -> bool:
     """State properties. S3a is checked on transitions by the explorer."""
     if prop == "S1":
-        return s.phase != RUN or s.img[s.run].v >= s.chip
+        return s.phase != RUN or running_image(s).v >= s.chip
     if prop == "S2":
-        return s.phase != RUN or s.img[s.run].s
+        return s.phase != RUN or running_image(s).s
     if prop == "S3b":
         return bool(s.allowed >> s.chip & 1)
     if prop == "S4":
-        return s.phase != RUN or not s.aborted[s.run]
+        return s.phase != RUN or s.run < 0 or not s.aborted[s.run]
     if prop == "S5":
         return s.phase != NOAPP
     if prop == "D":
@@ -657,6 +699,7 @@ def describe(s: State) -> str:
     def en(e):
         return f"{KIND_NAMES[e.kind]}{'(' + str(e.seq) + ')' if e.kind == V else ''} {STATE_NAMES[e.st]}"
 
-    ph = {OFF: "off", NOAPP: "no bootable app"}.get(s.phase, f"running slot {s.run}")
-    return (f"{ph} | slot0 {im(s.img[0])}, slot1 {im(s.img[1])} | "
+    ph = {OFF: "off", NOAPP: "no bootable app"}.get(s.phase, f"running {'factory' if s.run < 0 else f'slot {s.run}'}")
+    slots = ", ".join(f"slot{k} {im(s.img[k])}" for k in range(len(s.img)))
+    return (f"{ph} | {slots} | "
             f"otadata0 {en(s.od[0])}, otadata1 {en(s.od[1])} | chip {s.chip}")

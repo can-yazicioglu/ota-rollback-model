@@ -72,14 +72,17 @@ static int parse_entry(const char *tok, entry_t *e)
     return -1;
 }
 
-static void put_device(unsigned chip, const image_t im[2], const entry_t od[2], const shim_variant_t *var)
+static void put_device(unsigned chip, const image_t im[SHIM_SLOTS], const entry_t od[2], const shim_variant_t *var)
 {
     shim_clear_flash();
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < SHIM_SLOTS; k++) {
         if (im[k].present) {
             shim_put_image(k, im[k].v, im[k].sig, im[k].complete);
         }
     }
+#if SHIM_FACTORY
+    shim_put_image(SHIM_FACTORY_SLOT, 0, true, true);  /* a fixed signed and loadable factory image */
+#endif
     for (int i = 0; i < 2; i++) {
         shim_put_entry(i, od[i].kind, od[i].seq, od[i].st, var);
     }
@@ -92,11 +95,15 @@ static void boot(void)
     memset(&bs, 0, sizeof bs);
     bs.ota_info.offset = SHIM_OTADATA_ADDR;
     bs.ota_info.size = SHIM_OTADATA_SIZE;
-    bs.app_count = 2;
-    for (int k = 0; k < 2; k++) {
+    bs.app_count = SHIM_SLOTS;
+    for (int k = 0; k < SHIM_SLOTS; k++) {
         bs.ota[k].offset = SHIM_SLOT_ADDR(k);
         bs.ota[k].size = SHIM_SLOT_SIZE;
     }
+#if SHIM_FACTORY
+    bs.factory.offset = SHIM_FACTORY_ADDR;
+    bs.factory.size = SHIM_SLOT_SIZE;
+#endif
     /* as call_start_cpu0 and selected_boot_partition in bootloader_start.c */
     int index = bootloader_utility_get_selected_boot_partition(&bs);
     if (index == INVALID_INDEX) {
@@ -255,23 +262,41 @@ static void print_device(void)
     }
 }
 
+/* A case line is: <id> <action> <chip> <img 0..SHIM_SLOTS-1> <od0> <od1> <variant>. It is read
+ * token by token so that the number of image fields follows the slot count of this build. */
 static int case_mode(void)
 {
     char line[512];
     while (fgets(line, sizeof line, stdin) != NULL) {
-        char id[64], action[32], t_img[2][32], t_od[2][32];
-        unsigned chip;
-        int variant;
-        if (sscanf(line, "%63s %31s %u %31s %31s %31s %31s %d", id, action, &chip, t_img[0], t_img[1], t_od[0],
-                   t_od[1], &variant) != 8) {
+        char *tok = strtok(line, " \t\n");
+        char *id = tok;
+        char *action = strtok(NULL, " \t\n");
+        char *t_chip = strtok(NULL, " \t\n");
+        if (id == NULL || action == NULL || t_chip == NULL) {
             fprintf(stderr, "bad line: %s", line);
             return 2;
         }
-        image_t im[2];
+        unsigned chip = (unsigned)strtoul(t_chip, NULL, 10);
+        image_t im[SHIM_SLOTS];
+        for (int k = 0; k < SHIM_SLOTS; k++) {
+            char *t = strtok(NULL, " \t\n");
+            if (t == NULL || parse_image(t, &im[k])) {
+                fprintf(stderr, "bad image field in: %s", action);
+                return 2;
+            }
+        }
         entry_t od[2];
-        if (parse_image(t_img[0], &im[0]) || parse_image(t_img[1], &im[1]) || parse_entry(t_od[0], &od[0])
-            || parse_entry(t_od[1], &od[1]) || variant < 0 || variant >= shim_variant_count) {
-            fprintf(stderr, "bad line: %s", line);
+        for (int i = 0; i < 2; i++) {
+            char *t = strtok(NULL, " \t\n");
+            if (t == NULL || parse_entry(t, &od[i])) {
+                fprintf(stderr, "bad entry field\n");
+                return 2;
+            }
+        }
+        char *t_var = strtok(NULL, " \t\n");
+        int variant = t_var != NULL ? atoi(t_var) : -1;
+        if (t_var == NULL || variant < 0 || variant >= shim_variant_count) {
+            fprintf(stderr, "bad variant field\n");
             return 2;
         }
         put_device(chip, im, od, &shim_variants[variant]);
@@ -335,13 +360,16 @@ static int run_life(int first)
     return i;
 }
 
+/* Replay mode is used only in the two-slot builds (the trace tests and the private evidence). The
+ * image array is sized to the build's slot count so that put_device never reads past its end. */
 static int replay_mode(void)
 {
     char line[512];
-    image_t im[2];
+    image_t im[SHIM_SLOTS];
     entry_t od[2];
     unsigned chip;
     char t_img[2][32], t_od[2][32];
+    memset(im, 0, sizeof im);
     if (fgets(line, sizeof line, stdin) == NULL
         || sscanf(line, "init %u %31s %31s %31s %31s", &chip, t_img[0], t_img[1], t_od[0], t_od[1]) != 5
         || parse_image(t_img[0], &im[0]) || parse_image(t_img[1], &im[1]) || parse_entry(t_od[0], &od[0])

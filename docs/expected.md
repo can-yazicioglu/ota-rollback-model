@@ -81,6 +81,10 @@ Fair booting is weak fairness on two actions: a device that is up is eventually 
 
 For the two anti-rollback rows S1 should follow from an invariant that does not bound the version numbers: whenever an application runs, its slot holds an image whose version is at least `chip`. This should be inductive because every step into the running phase is either a complete boot, whose loader admits only an image at or above the chip value it leaves (`util.c` lines 318 to 334 and 450 to 454, `image.c` lines 293 to 304), or a step of the running application that keeps the running slot and raises `chip` at most to the running version. z3 should prove it for every version number and every eFuse value.
 
+### Extended configurations (three slots, and a factory partition)
+
+The three-slot rows should give the same property verdicts as the two-slot rows, because the extra slot changes the slot arithmetic and the loading loop but not which images are admitted. The factory rows (without anti-rollback) should hold S5 in every environment, including E3, because the intact factory image is always bootable, while D should still fail, since the factory image is an older version. The upstream C boot selection and loader, compiled with three slots or a factory partition, should agree with the explorer on every reachable boot input.
+
 ## 2. Non-vacuity
 
 Each property must fail in at least one small model.
@@ -109,4 +113,4 @@ The verdicts the checkers produced match the predictions above, with one group o
 
 No predicted verdict changed. The trace lengths and state counts were not predicted in advance and are recorded by the checkers (`scripts/sweep_summary.py`).
 
-The phase 5 predictions (section 1b) all held: L1 holds under fair booting in every row and environment, vacuously on the R0 rows, and both checkers agree. The inductive invariant was proved by z3 for the two anti-rollback rows. No phase 5 prediction changed.
+The phase 5 predictions (section 1b) all held: L1 holds under fair booting in every row and environment, vacuously on the R0 rows, and both checkers agree. The inductive invariant was proved by z3 for the two anti-rollback rows. The three-slot rows gave the same verdicts as the two-slot rows, and the factory rows held S5 in every environment including E3 while D still failed, as predicted. The upstream C code agreed with the explorer on every reachable boot input of the extended configurations. No phase 5 prediction changed.

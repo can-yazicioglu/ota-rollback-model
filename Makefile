@@ -7,7 +7,7 @@
 PY := python3 -I
 GATE_ENVS ?= E0,E1,E2
 
-.PHONY: help tools test checkers conformance nonvacuity faults traces table claims liveness invariant check sweep clean
+.PHONY: help tools test checkers conformance conformance-ext nonvacuity faults traces table claims liveness invariant check sweep clean
 
 help:
 	@echo "make tools        fetch the pinned model checker and the upstream ESP-IDF sources"
@@ -32,6 +32,9 @@ checkers:
 
 conformance:
 	$(PY) scripts/conformance.py --envs $(GATE_ENVS) --fast
+
+conformance-ext:
+	$(PY) scripts/conformance_ext.py --envs $(GATE_ENVS) --fast
 
 nonvacuity:
 	$(PY) scripts/nonvacuity.py

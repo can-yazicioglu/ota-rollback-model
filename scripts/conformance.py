@@ -76,7 +76,7 @@ def expected(s, action, cfg):
             return ops, "noapp", False
         return ops, f"run:{outcome[1]}", outcome[2]
     if action == "state":
-        st = m.state_of_partition(s, s.run)
+        st = m.state_of_partition(s, s.run, cfg)
         return [], "state:none" if st is None else f"state:{m.STATE_NAMES[st]}", False
     if action == "confirm":
         ops, _ = m.confirm(s, cfg)
@@ -178,7 +178,7 @@ def check_row(row, envs, binary, fault, variants, show):
         s = model_state(img, od, chip, run=run, app=app)
         if app == m.START:
             actions = ["state"]
-            if m.state_of_partition(s, run) == m.PENDING:
+            if m.state_of_partition(s, run, cfg) == m.PENDING:
                 actions += ["confirm", "reject"]
         else:
             actions = [f"update{v}" for v in m.VERSIONS] + ["switch"]

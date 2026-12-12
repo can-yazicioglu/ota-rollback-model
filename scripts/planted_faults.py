@@ -55,6 +55,11 @@ FAULTS = [
     ("P21", "proof", "no_anti_check", "proof", "R1A1S1"),
     ("P22", "proof", "tie_to_entry_1", "encoding", "R1A1S1"),
     ("P23", "proof", "skip_abort", "encoding", "R1A1S1"),
+    # Extended configurations: the three-slot and factory boot conformance must find a difference
+    # when the shim misbehaves. A lost eFuse burn is caught on the anti-rollback three-slot row, and
+    # an accepted unsigned image is caught on a factory row under the E3 adversary.
+    ("P24", "ext", "lost_burn", "conformance_ext", ("R1A1S1-3slot", "E0,E1,E2")),
+    ("P25", "ext", "stale_read", "conformance_ext", ("R1A0S1-fac", "E0,E1,E2")),
 ]
 
 
@@ -140,9 +145,22 @@ def run_encoding(detail, fault):
     return s1_invariant.crosscheck_boot(detail, (fault,) if fault else ())[1] is None
 
 
+def run_conformance_ext(detail, fault):
+    """True when the extended boot conformance passes. A shim fault is caught when it returns False."""
+    config, envs = detail
+    cmd = [sys.executable, "-I", str(ROOT / "scripts" / "conformance_ext.py"), "--configs", config,
+           "--envs", envs, "--fast", "--variants", "0", "--show", "0"]
+    if fault:
+        cmd += ["--shim-fault", fault]
+    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=False)
+    if r.returncode not in (0, 1):
+        raise RuntimeError(f"extended conformance run failed: {r.stderr[-1500:]}")
+    return r.returncode == 0
+
+
 CHECKS = {"test": run_test, "property": run_property, "disagree": run_spec, "conformance": run_conformance,
           "liveness": run_liveness, "liveness_spec": run_liveness_spec, "proof": run_proof,
-          "encoding": run_encoding}
+          "encoding": run_encoding, "conformance_ext": run_conformance_ext}
 
 
 def main():

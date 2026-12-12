@@ -29,9 +29,11 @@ ROWS = ("R0A0S0", "R0A0S1", "R1A0S0", "R1A0S1", "R1A1S0", "R1A1S1")
 ALL_GHOSTS = frozenset({"S3b", "S4", "D"})
 
 
-def parse_row(row: str, env: str, chip_init: int = 0, mutants=(), ghosts=ALL_GHOSTS) -> m.Config:
+def parse_row(row: str, env: str, chip_init: int = 0, mutants=(), ghosts=ALL_GHOSTS, slots=2,
+              factory=False) -> m.Config:
     return m.Config(R=row[1] == "1", A=row[3] == "1", S=row[5] == "1", env=env,
-                    chip_init=chip_init, mutants=frozenset(mutants), ghosts=frozenset(ghosts))
+                    chip_init=chip_init, mutants=frozenset(mutants), ghosts=frozenset(ghosts),
+                    slots=slots, factory=factory)
 
 
 def checked(cfg: m.Config):
@@ -144,14 +146,17 @@ def main(argv=None):
     ap.add_argument("--stop-first", action="store_true", help="stop once every checked property failed")
     ap.add_argument("--all", action="store_true", help="every row in every environment")
     ap.add_argument("--envs", default=",".join(m.ENVIRONMENTS), help="environments for --all")
+    ap.add_argument("--slots", type=int, default=2, help="number of OTA slots (2 or 3)")
+    ap.add_argument("--factory", action="store_true", help="add a factory partition (no anti-rollback)")
     ap.add_argument("--out", help="write the results as JSON")
     ap.add_argument("--trace", help="print the trace of this property")
     args = ap.parse_args(argv)
     ghosts = [g for g in args.ghosts.split(",") if g]
     if args.all:
-        cfgs = [parse_row(r, e, ghosts=ghosts) for e in args.envs.split(",") for r in ROWS]
+        cfgs = [parse_row(r, e, ghosts=ghosts, slots=args.slots, factory=args.factory)
+                for e in args.envs.split(",") for r in ROWS]
     else:
-        cfgs = [parse_row(args.row, args.env, args.chip_init, args.mutant, ghosts)]
+        cfgs = [parse_row(args.row, args.env, args.chip_init, args.mutant, ghosts, args.slots, args.factory)]
     results = []
     for cfg in cfgs:
         t0 = time.time()
