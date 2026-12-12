@@ -1,5 +1,6 @@
 # fetched by scripts, never committed
 third_party/esp-idf/
+third_party/mcuboot/
 tools/
 # build and run outputs
 build/

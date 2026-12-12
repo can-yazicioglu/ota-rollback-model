@@ -82,7 +82,16 @@ make tools     # fetch the pinned model checker and the pinned ESP-IDF sources
 make check     # run every gate and check every stated number
 ```
 
-`make check` runs the explorer and TLC, compares them, runs the conformance check against the upstream C code, replays the traces, and fails if any number in `docs/claims.md` no longer matches what the checkers compute. `make help` lists the finer-grained targets.
+`make check` runs the explorer and TLC, compares them, runs the conformance check against the upstream C code, replays the traces, checks the liveness property and the inductive invariant and the extended configurations, and fails if any number in `docs/claims.md` no longer matches what the checkers compute. `make help` lists the finer-grained targets.
+
+## Beyond the minimum set
+
+Four further pieces extend the model, each checked the same way (`docs/model.md`, sections 7.1 to 7.3, and `mcuboot/`):
+
+- **A liveness property, L1**, under fair booting: a pending entry is eventually confirmed, aborted or replaced. Both checkers agree on it (`make liveness`).
+- **An inductive invariant for S1**, proved with z3 without a bound on the version numbers, its boot encoding cross-checked against the reference model (`make invariant`).
+- **Three OTA slots and a factory partition**, kept apart from the six-row table so the minimum-set results stay fixed. The upstream boot selection and loader, compiled unchanged with three slots or a factory partition, agree with the explorer on every reachable boot input (`make conformance-ext`). A factory partition makes every boot find an app, even under the adversary.
+- **A second model, of the MCUboot image-trailer swap state machine** (`mcuboot/`), checked by an explorer and TLC with its swap-type table matched against the MCUboot design document (`make mcuboot`).
 
 ## Limitations
 
@@ -103,6 +112,8 @@ make check     # run every gate and check every stated number
 spec/            the TLA+ specification
 refmodel/        the Python reference model and explorer, and the trace tests
 conformance/     the host shim and the harness that compile the upstream C code
+proofs/          the inductive invariant for S1, proved with z3
+mcuboot/         a second model, of the MCUboot image-trailer swap state machine
 scripts/         the checkers, the gate runner and the prose and citation checks
 docs/            the model, the assumptions, the predictions, the claims, the primer, the log
 third_party/     the pins for the upstream sources (fetched, not committed)
@@ -110,7 +121,7 @@ third_party/     the pins for the upstream sources (fetched, not committed)
 
 ## Related work
 
-The model draws on earlier work on formally verifying firmware update schemes: the MCUboot design and its bootutil simulator, the FreeRTOS OTA protocol model, and the surveys and case studies by Tacchella and others and by Ponsard and Darquennes (`docs/sources.md`). A search for an existing formal model of ESP-IDF's own boot selection found none, which does not prove none exists. This repository models that specific scheme and ties it to the source, and it does not claim to be the first to model firmware updates in general. The advisory CVE-2024-28183 is cited there as an example of a flaw that a design-level model like this one does not cover.
+The model draws on earlier work on formally verifying firmware update schemes: the MCUboot design and its bootutil simulator, the FreeRTOS OTA protocol model, and the surveys and case studies by Tacchella and others and by Ponsard and Darquennes (`docs/sources.md`). A search for an existing formal model of ESP-IDF's own boot selection found none, which does not prove none exists. This repository models that specific scheme and ties it to the source, and it does not claim to be the first to model firmware updates in general. The second model under `mcuboot/` describes the MCUboot image-trailer swap state machine in the same framework. The advisory CVE-2024-28183 is cited there as an example of a flaw that a design-level model like this one does not cover.
 
 ## Licence
 

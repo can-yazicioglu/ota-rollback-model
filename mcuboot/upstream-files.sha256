@@ -1,0 +1,4 @@
+09be5d47a35da5cdc8acea9296c5e08a0e95f6e3a6fab53ee68d05c82a38dea0  third_party/mcuboot/docs/design.md
+cad149f507f716ccbd0dd2b9fc8702154d7113a6f125f330d94b184b5940f338  third_party/mcuboot/boot/bootutil/src/bootutil_public.c
+8b74dc4c91512e27e287764fb3b7fc589cccfdd544f99128133eaa736711b3d3  third_party/mcuboot/boot/bootutil/src/swap_move.c
+7838cbbcd5f5b0c70009e0d520bf8ba39dd61e3c112ca25b5b3c7566f7fabbbf  third_party/mcuboot/boot/bootutil/src/swap_scratch.c

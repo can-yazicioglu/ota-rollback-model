@@ -7,7 +7,7 @@
 PY := python3 -I
 GATE_ENVS ?= E0,E1,E2
 
-.PHONY: help tools test checkers conformance conformance-ext nonvacuity faults traces table claims liveness invariant check sweep clean
+.PHONY: help tools test checkers conformance conformance-ext nonvacuity faults traces table claims liveness invariant mcuboot check sweep clean
 
 help:
 	@echo "make tools        fetch the pinned model checker and the upstream ESP-IDF sources"
@@ -16,6 +16,7 @@ help:
 	@echo "make conformance  compare the explorer with the upstream C code on $(GATE_ENVS)"
 	@echo "make liveness     check the liveness property L1 with both checkers on $(GATE_ENVS)"
 	@echo "make invariant    prove the inductive invariant for S1 with z3 and cross-check it"
+	@echo "make mcuboot      check the MCUboot trailer model (a second model, see mcuboot/)"
 	@echo "make check        run every gate (0 to 5) and append to docs/verification-log.md"
 	@echo "make sweep        the full cross-check over all five environments (long, run outside CI)"
 	@echo "make clean        remove build artefacts (not the fetched sources or tools)"
@@ -57,6 +58,9 @@ liveness:
 invariant:
 	$(PY) proofs/s1_invariant.py prove
 	$(PY) proofs/s1_invariant.py crosscheck --envs $(GATE_ENVS)
+
+mcuboot:
+	$(PY) mcuboot/run.py
 
 # The one command to verify everything. It regenerates the checkers' results, compares them with
 # the upstream C code, checks the liveness property and the inductive invariant, checks every claim
