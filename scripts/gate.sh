@@ -85,6 +85,16 @@ if [ "$N" -ge 4 ]; then
   run "4.configuration table" py scripts/sweep_summary.py
 fi
 
+# Phase 5: liveness and the inductive invariant for S1
+if [ "$N" -ge 5 ]; then
+  run "5.liveness L1 ($GATE_ENVS)" py scripts/run_liveness.py --envs "$GATE_ENVS"
+  run "5.liveness non-vacuity" py scripts/run_liveness.py --nonvacuity
+  run "5.S1 invariant (z3)" py proofs/s1_invariant.py prove
+  run "5.S1 invariant non-vacuity" py proofs/s1_invariant.py nonvacuity
+  run "5.S1 invariant cross-check ($GATE_ENVS)" py proofs/s1_invariant.py crosscheck --envs "$GATE_ENVS"
+  run "5.phase-5 planted faults" py scripts/planted_faults.py liveness proof
+fi
+
 {
   echo ""
   echo "## Gate $N, $STAMP"

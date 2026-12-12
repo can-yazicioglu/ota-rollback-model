@@ -33,6 +33,8 @@ def values():
         "planted-explorer": sum(1 for f in planted_faults.FAULTS if f[1] == "explorer"),
         "planted-spec": sum(1 for f in planted_faults.FAULTS if f[1] == "spec"),
         "planted-shim": sum(1 for f in planted_faults.FAULTS if f[1] == "shim"),
+        "planted-liveness": sum(1 for f in planted_faults.FAULTS if f[1] == "liveness"),
+        "planted-proof": sum(1 for f in planted_faults.FAULTS if f[1] == "proof"),
     }
 
 

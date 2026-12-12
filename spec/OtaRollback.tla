@@ -371,4 +371,25 @@ S3b == chip \in allowed
 S4 == phase = "run" => ~aborted[run + 1]
 S5 == phase # "noapp"
 D == ~dg
+
+(***************************************************************************)
+(* Liveness (docs/model.md, section 7.2). L1: every OTA data entry whose   *)
+(* state is PENDING eventually leaves that state.                          *)
+(***************************************************************************)
+L1 == \A i \in 1..2 : (od[i].st = "PENDING") ~> (od[i].st # "PENDING")
+
+(* Fair booting. Weak fairness on Reset (a device that is up is eventually *)
+(* reset) and on BootOK (a device that is off eventually completes a boot) *)
+(* is written here in its state-based form. Reset is enabled exactly when  *)
+(* the device is up and every step from up to off ends that, so WF(Reset)  *)
+(* is []<>(phase = "off"). BootOK is enabled exactly when the device is    *)
+(* off and a completed boot is the only step from off to up, so WF(BootOK) *)
+(* is []<>(phase # "off"). The explorer (refmodel/liveness.py) checks the  *)
+(* action form instead, so the two checkers use different formulations.    *)
+FairReset == []<>(phase = "off")
+FairBoot == []<>(phase # "off")
+L1Fair == (FairReset /\ FairBoot) => L1
+(* Weaker assumptions, used to show that each part of fair booting is needed. *)
+L1ResetOnly == FairReset => L1
+L1BootOnly == FairBoot => L1
 ================================================================================

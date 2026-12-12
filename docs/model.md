@@ -125,6 +125,16 @@ Torn operations (E1t). On NOR flash an erase only sets bits to 1 and a program o
 
 Each property has a model in which it fails (`docs/expected.md`, section "Non-vacuity").
 
+S1 to S5 and D are safety properties, decided on the reachable state graph. L1 is a liveness property under fair booting, added in phase 5.
+
+### 7.1 Fair booting (L1)
+
+L1 is checked under weak fairness on two actions. **Reset**: a device that is running or that found no bootable app is eventually reset. **BootOK**: a device that is off eventually completes a boot without losing power. Reset is enabled exactly when the device is up, and the only step from off to up is a complete boot, so the two conditions are written in the specification as `[]<>(phase = "off")` and `[]<>(phase # "off")`. Without rollback no entry is ever PENDING and L1 holds with nothing to check. With rollback a PENDING entry is turned into ABORTED at the next boot before the selection (`util.c` lines 392 to 401), so under fair booting it cannot stay PENDING for ever. Both conditions are needed, which `docs/expected.md` shows by the models where each is dropped.
+
+### 7.2 An inductive invariant for S1
+
+For the two anti-rollback rows S1 is also proved without the bound on version numbers, by an inductive invariant: whenever an application runs, its slot holds an image whose version is at least `chip`. It is inductive because every transition into the running phase is a complete boot, whose loader admits only an image at or above the chip value the boot leaves (`util.c` lines 318 to 334 and 450 to 454, `image.c` lines 293 to 304), or a step of the running application that keeps the running slot and raises `chip` at most to the running version. The proof (`proofs/s1_invariant.py`) is discharged by z3 for every version number and every eFuse value, and its encoding of the boot is cross-checked against the reference model on every flash content with versions 0 to 3 and sequence numbers 1 to 5.
+
 ## 8. Initial state and bounds
 
 Initial state: slot 0 holds `img(1, true, true)` (an image flashed over the serial port), slot 1 is `empty`, both OTA data entries are `E(UNDEF)` (erased, `ota.rst` line 30), `chip` is 0 and the device is `off`. Versions range over {0, 1, 2}: one below the first image, the first image's version and one above, which is the smallest range that shows a rise of the chip's version, a refused older image and an accepted newer one. The adversary writes sequence numbers 1 to 4, which with the normalisation of section 3 reaches every order and parity of the two entries. One corruption in E2 suffices to separate the fallback logic from the case of a single image.

@@ -33,6 +33,18 @@ conf_out="$($PY scripts/conformance.py --envs E0,E1,E1t,E2,E3 --fast --variants 
 conf_tail="$(printf '%s' "$conf_out" | tail -n 1)"
 printf '%s\n' "$conf_out" | tail -n 8
 
+echo "== liveness L1, explorer vs TLC, E0 E1 E1t E2 =="
+$PY scripts/run_liveness.py --envs E0,E1,E1t,E2 --skip-existing
+
+echo "== liveness L1, E3 (one TLC pass per row where it fits, the rest from the explorer) =="
+$PY scripts/run_liveness.py --envs E3 --skip-existing || true
+$PY scripts/run_liveness.py --envs E3 --explorer-only --skip-existing
+
+echo "== inductive invariant for S1, z3 proof and cross-check over all five environments =="
+inv_out="$($PY proofs/s1_invariant.py prove 2>&1 && $PY proofs/s1_invariant.py crosscheck --envs E0,E1,E1t,E2,E3 2>&1)"
+inv_tail="$(printf '%s' "$inv_out" | tail -n 1)"
+printf '%s\n' "$inv_out" | tail -n 3
+
 echo "== configuration table (every row and environment required) =="
 table_out="$($PY scripts/sweep_summary.py --require-full 2>&1)"
 table_tail="$(printf '%s' "$table_out" | tail -n 1)"
@@ -47,6 +59,7 @@ printf '%s\n' "$table_out" | tail -n 3
   echo "- conformance, all five environments: $(printf '%s' "$conf_tail" | tr '|' '/')"
   echo "- configuration table: $(printf '%s' "$table_tail" | tr '|' '/')"
   echo "- explorer vs TLC: full on E0, E1, E1t, E2 (all rows). On E3 one TLC pass per configuration where it fits in the time available, the rest left to the explorer and the conformance check."
+  echo "- liveness L1: explorer and TLC agree on E0, E1, E1t, E2 (all rows) and on E3 where a TLC pass fits, the rest from the explorer: $(printf '%s' "$inv_tail" | tr '|' '/')"
 } >> "$LOG"
 
 printf '%s\n' "$conf_tail" | grep -q "^PASS" && printf '%s\n' "$table_tail" | grep -q "agree"

@@ -7,14 +7,16 @@
 PY := python3 -I
 GATE_ENVS ?= E0,E1,E2
 
-.PHONY: help tools test checkers conformance nonvacuity faults traces table claims check sweep clean
+.PHONY: help tools test checkers conformance nonvacuity faults traces table claims liveness invariant check sweep clean
 
 help:
 	@echo "make tools        fetch the pinned model checker and the upstream ESP-IDF sources"
 	@echo "make test         run the hand-worked trace tests"
 	@echo "make checkers     run the explorer and TLC on $(GATE_ENVS) and check they agree"
 	@echo "make conformance  compare the explorer with the upstream C code on $(GATE_ENVS)"
-	@echo "make check        run every gate (0 to 4) and append to docs/verification-log.md"
+	@echo "make liveness     check the liveness property L1 with both checkers on $(GATE_ENVS)"
+	@echo "make invariant    prove the inductive invariant for S1 with z3 and cross-check it"
+	@echo "make check        run every gate (0 to 5) and append to docs/verification-log.md"
 	@echo "make sweep        the full cross-check over all five environments (long, run outside CI)"
 	@echo "make clean        remove build artefacts (not the fetched sources or tools)"
 
@@ -46,11 +48,18 @@ table:
 claims:
 	$(PY) scripts/check_claims.py
 
+liveness:
+	$(PY) scripts/run_liveness.py --envs $(GATE_ENVS)
+
+invariant:
+	$(PY) proofs/s1_invariant.py prove
+	$(PY) proofs/s1_invariant.py crosscheck --envs $(GATE_ENVS)
+
 # The one command to verify everything. It regenerates the checkers' results, compares them with
-# the upstream C code, checks every claim in docs/claims.md against those results, and fails if any
-# differs.
+# the upstream C code, checks the liveness property and the inductive invariant, checks every claim
+# in docs/claims.md against those results, and fails if any differs.
 check:
-	scripts/gate.sh 4
+	scripts/gate.sh 5
 	$(PY) scripts/check_claims.py
 
 # The full sweep: every environment, both checkers, the C comparison and the whole table. Long.

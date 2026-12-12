@@ -64,6 +64,23 @@ The running slot is never erased while it runs (`ota.c` lines 173 to 176), so in
 
 Without anti-rollback an OTA update to an older signed image is accepted in E0 already. With anti-rollback `esp_ota_set_boot_partition` refuses (and erases) an image older than `chip` (`ota.c` lines 826 to 840), and `chip` reaches every confirmed version: in E0 and E1 because the bootloader burns the version of a VALID active entry at the next boot if the application's own burn did not happen (`util.c` lines 450 to 454). E3 alone has no power loss, so the window between the VALID write and the burn never stays open. E1t: not sure.
 
+## 1b. Phase 5 predictions (liveness and the inductive invariant)
+
+Written on 12 Dec 2026, before the phase 5 runs, from the same documentation and source.
+
+### L1. A pending entry eventually leaves the pending state (under fair booting)
+
+| Row | E0 | E1 | E1t | E2 | E3 |
+|---|---|---|---|---|---|
+| R0A0S0, R0A0S1 | v | v | v | v | v |
+| R1A0S0, R1A0S1, R1A1S0, R1A1S1 | H | H | H | H | H |
+
+Fair booting is weak fairness on two actions: a device that is up is eventually reset, and a device that is off eventually completes a boot without losing power. Without rollback no entry is ever PENDING, so L1 holds vacuously on the R0 rows. With rollback an entry becomes PENDING only when a NEW entry is selected at boot (`util.c` lines 376 to 401), and it leaves that state by one of four steps: the application confirms it (VALID) or rejects it (INVALID) while it runs, the next boot turns it into ABORTED before the selection (`util.c` lines 392 to 401), or a later write of the OTA data replaces it. Under fair booting a device that keeps a PENDING entry is reset and boots again, and that boot aborts the entry, so no run keeps an entry PENDING for ever. This needs both fairness conditions, which section 2 shows by the models where each is left out.
+
+### An inductive invariant for S1
+
+For the two anti-rollback rows S1 should follow from an invariant that does not bound the version numbers: whenever an application runs, its slot holds an image whose version is at least `chip`. This should be inductive because every step into the running phase is either a complete boot, whose loader admits only an image at or above the chip value it leaves (`util.c` lines 318 to 334 and 450 to 454, `image.c` lines 293 to 304), or a step of the running application that keeps the running slot and raises `chip` at most to the running version. z3 should prove it for every version number and every eFuse value.
+
 ## 2. Non-vacuity
 
 Each property must fail in at least one small model.
@@ -77,6 +94,7 @@ Each property must fail in at least one small model.
 | S4 | R1A0S1 in E2 |
 | S5 | R1A1S1 in E2 |
 | D | R0A0S1 in E0 |
+| L1 | R1A0S1 with the bootloader keeping PENDING entries (planted fault), and R1A0S1 with fairness dropped (a running pending app that is never reset) |
 
 ## 3. Bounds
 
@@ -90,3 +108,5 @@ The verdicts the checkers produced match the predictions above, with one group o
 - **D in E1t, for R1A1.** No torn write produces a downgrade. A downgrade would need an application whose version is below the highest confirmed version to run. Under A1 the chip's version is at least every confirmed version, and both the selection check and the post-load check refuse an image below the chip's version, so a torn write cannot admit an older image.
 
 No predicted verdict changed. The trace lengths and state counts were not predicted in advance and are recorded by the checkers (`scripts/sweep_summary.py`).
+
+The phase 5 predictions (section 1b) all held: L1 holds under fair booting in every row and environment, vacuously on the R0 rows, and both checkers agree. The inductive invariant was proved by z3 for the two anti-rollback rows. No phase 5 prediction changed.

@@ -5,7 +5,8 @@ specification or the host shim. For every fault this script runs the predicted
 check twice, without the fault (it must pass) and with it (it must fail). A fault
 that slips through means the check is too weak.
 
-Usage: python3 -I scripts/planted_faults.py [LAYER ...]   (layers: explorer, spec, shim)
+Usage: python3 -I scripts/planted_faults.py [LAYER ...]
+(layers: explorer, spec, shim, liveness, proof. Without a layer: explorer, spec and shim)
 """
 
 import os
@@ -16,6 +17,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "refmodel"))
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "proofs"))
 
 import explore  # noqa: E402
 import run_checks  # noqa: E402
@@ -45,6 +47,14 @@ FAULTS = [
     ("P16", "shim", "ignore_signature", "conformance", ("R1A1S1", "E0,E1,E2,E3")),
     ("P17", "shim", "skip_body", "conformance", ("R1A1S1", "E0,E1,E2")),
     ("P18", "shim", "stale_read", "conformance", ("R1A1S1", "E0,E1,E2")),
+    # Phase 5. L1 must fail in both checkers when the boot keeps PENDING entries, and the z3 proof
+    # of S1 must fail (P21) or its cross-check with the reference model must find a difference
+    # (P22, P23) when the encoding of the boot is changed.
+    ("P19", "liveness", "no_abort", "liveness", ("R1A0S1", "E0")),
+    ("P20", "liveness", "keep_pending", "liveness_spec", ("R1A0S1", "E0")),
+    ("P21", "proof", "no_anti_check", "proof", "R1A1S1"),
+    ("P22", "proof", "tie_to_entry_1", "encoding", "R1A1S1"),
+    ("P23", "proof", "skip_abort", "encoding", "R1A1S1"),
 ]
 
 
@@ -101,7 +111,38 @@ def run_conformance(detail, fault):
     return r.returncode == 0
 
 
-CHECKS = {"test": run_test, "property": run_property, "disagree": run_spec, "conformance": run_conformance}
+def run_liveness(detail, fault):
+    """True when the explorer finds that L1 holds under fair booting."""
+    import liveness
+    row, env = detail
+    return liveness.check_l1(explore.parse_row(row, env, mutants=[fault] if fault else [], ghosts=()))["holds"]
+
+
+def run_liveness_spec(detail, fault):
+    """True when TLC finds that L1Fair holds."""
+    import run_liveness
+    row, env = detail
+    tag = f"planted_L1_{fault or 'clean'}_{row}_{env}"
+    return run_liveness.tlc(row, env, fault or "", "L1Fair", tag)["holds"]
+
+
+def run_proof(detail, fault):
+    """True when z3 proves obligation O2 of the S1 invariant."""
+    import s1_invariant
+    row = detail
+    return s1_invariant.prove_row(row[1] == "1", row[3] == "1", row[5] == "1",
+                                  (fault,) if fault else ())["O2"][0]
+
+
+def run_encoding(detail, fault):
+    """True when the boot encoding of the proof equals the reference model."""
+    import s1_invariant
+    return s1_invariant.crosscheck_boot(detail, (fault,) if fault else ())[1] is None
+
+
+CHECKS = {"test": run_test, "property": run_property, "disagree": run_spec, "conformance": run_conformance,
+          "liveness": run_liveness, "liveness_spec": run_liveness_spec, "proof": run_proof,
+          "encoding": run_encoding}
 
 
 def main():
@@ -120,8 +161,8 @@ def main():
             what = detail
         elif how == "property":
             what = f"{detail[3]} in {detail[0]} {detail[1]}"
-        elif how == "disagree":
-            what = f"{detail[0]} {detail[1]}"
+        elif how in ("proof", "encoding"):
+            what = detail
         else:
             what = f"{detail[0]} {detail[1]}"
         print(f"{'PASS' if ok else 'FAIL'} {fid} {layer} {fault}: caught by {how} {what} "
