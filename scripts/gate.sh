@@ -93,6 +93,7 @@ if [ "$N" -ge 5 ]; then
   run "5.S1 invariant non-vacuity" py proofs/s1_invariant.py nonvacuity
   run "5.S1 invariant cross-check ($GATE_ENVS)" py proofs/s1_invariant.py crosscheck --envs "$GATE_ENVS"
   run "5.extended boot conformance (E0)" py scripts/conformance_ext.py --envs E0 --fast --variants 0 --show 0
+  run "5.normal-form soundness (E0)" py scripts/check_normalform.py --env E0
   run "5.MCUboot trailer model" py mcuboot/run.py
   run "5.phase-5 planted faults" py scripts/planted_faults.py liveness proof
 fi

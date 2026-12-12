@@ -7,7 +7,7 @@
 PY := python3 -I
 GATE_ENVS ?= E0,E1,E2
 
-.PHONY: help tools test checkers conformance conformance-ext nonvacuity faults traces table claims liveness invariant mcuboot check sweep clean
+.PHONY: help tools test checkers conformance conformance-ext normalform nonvacuity faults traces table claims liveness invariant mcuboot check sweep clean
 
 help:
 	@echo "make tools        fetch the pinned model checker and the upstream ESP-IDF sources"
@@ -17,6 +17,7 @@ help:
 	@echo "make liveness     check the liveness property L1 with both checkers on $(GATE_ENVS)"
 	@echo "make invariant    prove the inductive invariant for S1 with z3 and cross-check it"
 	@echo "make mcuboot      check the MCUboot trailer model (a second model, see mcuboot/)"
+	@echo "make normalform   check the sequence-number fold is sound (folded vs unfolded), E0"
 	@echo "make check        run every gate (0 to 5) and append to docs/verification-log.md"
 	@echo "make sweep        the full cross-check over all five environments (long, run outside CI)"
 	@echo "make clean        remove build artefacts (not the fetched sources or tools)"
@@ -36,6 +37,9 @@ conformance:
 
 conformance-ext:
 	$(PY) scripts/conformance_ext.py --envs $(GATE_ENVS) --fast
+
+normalform:
+	$(PY) scripts/check_normalform.py --env E0
 
 nonvacuity:
 	$(PY) scripts/nonvacuity.py

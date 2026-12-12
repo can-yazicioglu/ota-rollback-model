@@ -173,7 +173,9 @@ def successors(s: State, cfg: Config):
     return out
 
 
-PROPERTIES = ("M1", "M2", "M3", "M5")
+# M1 is the swap-type table check in check_swap_table.py. M2 to M5 are reachability properties
+# decided by explore.py. See README.md for the statements.
+PROPERTIES = ("M1", "M2", "M3", "M4", "M5")
 
 
 def describe(s: State) -> str:

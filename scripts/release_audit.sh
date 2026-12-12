@@ -80,8 +80,8 @@ if scripts/check_prose.sh >/dev/null 2>&1; then ok "prose style clean"; else bad
 if python3 -I scripts/check_spelling.py >/dev/null 2>&1; then ok "British spelling clean"; else bad "British spelling"; fi
 
 echo "== every gate from scratch =="
-if GATE_ENVS="${GATE_ENVS:-E0,E1,E2}" scripts/gate.sh 4 >/tmp/audit_gate 2>&1; then
-  ok "gates 0 to 4 pass"
+if GATE_ENVS="${GATE_ENVS:-E0,E1,E2}" scripts/gate.sh 5 >/tmp/audit_gate 2>&1; then
+  ok "gates 0 to 5 pass"
 else
   bad "a gate failed:"; tail -5 /tmp/audit_gate | sed 's/^/    /'
 fi

@@ -52,6 +52,11 @@ printf '%s\n' "$ext_out" | tail -n 8
 echo "== extended planted faults =="
 $PY scripts/planted_faults.py ext
 
+echo "== sequence-number fold soundness and two-slot verdict match, E0 E1 E2 (two and three slots, factory) =="
+nf_out="$($PY scripts/check_normalform.py 2>&1)"
+nf_tail="$(printf '%s' "$nf_out" | tail -n 1)"
+printf '%s\n' "$nf_out" | tail -n 3
+
 echo "== configuration table (every row and environment required) =="
 table_out="$($PY scripts/sweep_summary.py --require-full 2>&1)"
 table_tail="$(printf '%s' "$table_out" | tail -n 1)"
@@ -68,6 +73,7 @@ printf '%s\n' "$table_out" | tail -n 3
   echo "- explorer vs TLC: full on E0, E1, E1t, E2 (all rows). On E3 one TLC pass per configuration where it fits in the time available, the rest left to the explorer and the conformance check."
   echo "- liveness L1: explorer and TLC agree on E0, E1, E1t, E2 (all rows) and on E3 where a TLC pass fits, the rest from the explorer: $(printf '%s' "$inv_tail" | tr '|' '/')"
   echo "- extended boot conformance (three slots and factory) against the upstream C code: $(printf '%s' "$ext_tail" | tr '|' '/')"
+  echo "- sequence-number fold soundness and two-slot verdict match (two and three slots, factory), E0 E1 E2: $(printf '%s' "$nf_tail" | tr '|' '/')"
 } >> "$LOG"
 
 printf '%s\n' "$conf_tail" | grep -q "^PASS" && printf '%s\n' "$table_tail" | grep -q "agree"

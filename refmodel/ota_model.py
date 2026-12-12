@@ -476,42 +476,55 @@ def set_entry(s: State, i: int, e: Entry, cfg: Config) -> State:
 
 # Normal form and transitions ----------------------------------------------------------------
 
+# When False, the sequence numbers are not folded to a normal form. The validation in
+# scripts/check_normalform.py sets this to explore the raw state space up to a bound and confirm
+# that the folded exploration gives the same property verdicts (that the normal form is sound).
+NORMALISE_SEQ = True
 
-def small(x: int) -> int:
-    """Class of a lone sequence number: 1 and 2 stay, a larger value keeps only its parity (3 or 4)."""
-    return x if x <= 2 else (3 if x % 2 else 4)
+
+def small(x: int, slots: int = 2) -> int:
+    """Class of a lone sequence number: the values 1 to `slots` stay, and a larger value is folded
+    to the range `slots + 1` to `2 * slots` keeping its slot `(x - 1) % slots`. With two slots this
+    is the parity rule (1 and 2 stay, a larger odd value becomes 3 and a larger even value 4)."""
+    return x if x <= slots else slots + 1 + ((x - 1) % slots)
 
 
-def normalise_od(od) -> tuple:
-    """Normal form of the sequence numbers (model.md 3).
+def normalise_od(od, slots: int = 2) -> tuple:
+    """Normal form of the sequence numbers (model.md section 3).
 
-    It keeps what the modelled code can observe: the parity of each value, the order of the two values,
-    and whether each value is 1, 2 or larger (the code writes the values 1 and 2 when no entry is active).
-    """
+    What the modelled code observes of a sequence number is its slot `(seq - 1) % slots`, the order
+    and equality of the two values, and whether each value is one the code writes absolutely (1 to
+    `slots`, written when no entry is active or at the first boot). Two states that agree on all of
+    these behave alike for ever, because every step reads the slot and the order and writes a value
+    larger than the current one in a fixed slot. So both sequence numbers may be shifted by a common
+    multiple of `slots`, which preserves each slot, the order and the difference. The form below
+    folds the pair to small representatives on that basis. With two slots it is the old parity form,
+    so the two-slot state spaces are unchanged."""
     od = list(od)
     vs = [i for i in (0, 1) if od[i].kind == V]
     if len(vs) == 2:
         lo, hi = sorted((od[0].seq, od[1].seq))
-        lo2 = small(lo)
+        lo2 = small(lo, slots)
         if hi == lo:
             hi2 = lo2
-        elif hi <= 2:
+        elif hi <= slots:
             hi2 = hi
-        elif lo <= 2:
-            hi2 = small(hi)
+        elif lo <= slots:
+            hi2 = small(hi, slots)
         else:
-            hi2 = lo2 + (2 if (hi - lo) % 2 == 0 else 1)
+            hi2 = lo2 + ((hi - lo - 1) % slots) + 1  # keep hi above lo and preserve (hi - lo) mod slots
         new = {lo: lo2, hi: hi2}
         od = [e._replace(seq=new[e.seq]) for e in od]
     elif len(vs) == 1:
         i = vs[0]
-        od[i] = od[i]._replace(seq=small(od[i].seq))
+        od[i] = od[i]._replace(seq=small(od[i].seq, slots))
     return tuple(e if e.kind == V else e._replace(seq=0) for e in od)
 
 
 def normalise(s: State, cfg: Config) -> State:
     """Normal form: sequence numbers shifted, and fields that carry no meaning cleared."""
-    s = s._replace(od=normalise_od(s.od))
+    if NORMALISE_SEQ:  # scripts/check_normalform.py turns this off to explore the raw sequence numbers
+        s = s._replace(od=normalise_od(s.od, cfg.slots))
     if s.phase != RUN:
         s = s._replace(run=0, app=START, started=False)
     if cfg.env == "E3" and s.phase == OFF:
@@ -662,7 +675,7 @@ def adversary_flash(slots: int = 2):
     for imgs in itertools.product(ADVERSARY_IMAGES, repeat=slots):
         for e0 in ADVERSARY_ENTRIES:
             for e1 in ADVERSARY_ENTRIES:
-                od = normalise_od((e0, e1))
+                od = normalise_od((e0, e1), slots)
                 key = (imgs, od)
                 if key not in seen:
                     seen.add(key)

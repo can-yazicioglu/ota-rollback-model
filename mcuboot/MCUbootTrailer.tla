@@ -45,9 +45,13 @@ RowMatches(row, p, s) ==
     /\ FlagMatch(row[4], s.trailer.ok)
     /\ FlagMatch(row[5], p.trailer.done)
 
+\* The table is evaluated in order and the first matching row wins (bootutil_public.c, and
+\* model.py swap_type), so take the least matching index, not an arbitrary one.
 SwapType(p, s) ==
     IF \E i \in DOMAIN Table : RowMatches(Table[i], p, s)
-    THEN LET i == CHOOSE i \in DOMAIN Table : RowMatches(Table[i], p, s)
+    THEN LET i == CHOOSE i \in DOMAIN Table :
+                     /\ RowMatches(Table[i], p, s)
+                     /\ \A j \in DOMAIN Table : j < i => ~RowMatches(Table[j], p, s)
          IN Table[i][6]
     ELSE "none"
 

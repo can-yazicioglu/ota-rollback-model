@@ -7,6 +7,8 @@ property holds with a shortest trace to any violation. The properties (mcuboot/R
       valid image, so the test can always be reverted.
   M3  permanence: a boot never reverts a confirmed image (a boot whose type is REVERT starts from a
       primary slot whose image_ok is unset).
+  M4  no unconfirmed permanence: a running image that is not on test has its primary image_ok set,
+      which is what the revert mechanism guarantees.
   M5  valid boot: whenever an image runs, the primary slot holds a valid image.
 
 M1 (the swap-type table matches the design document) is an exhaustive table check in

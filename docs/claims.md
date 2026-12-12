@@ -36,6 +36,7 @@ One row per factual statement or number in the README and the docs, with what ba
 | The explorer and TLC agree on E0, E1, E1t and E2 for all six rows | `scripts/run_checks.py`, recorded in `docs/verification-log.md` and `scripts/sweep_summary.py` |
 | The upstream C code matches the model on every reachable boot input and application state, in all five environments | `scripts/conformance.py`, the per-push gate over E0, E1 and E2 with three value encodings, and `make sweep` over all five environments with one encoding, recorded in `docs/verification-log.md` |
 | Each property fails in at least one small model | `scripts/nonvacuity.py` |
+| The three-slot rows give the same property verdicts as the two-slot rows, and the sequence-number fold is sound at two and three slots | `scripts/check_normalform.py`, which for each extended configuration compares the folded exploration against an unfolded, bounded exploration and against the two-slot baseline, in the per-push gate on E0 and in `make sweep` over E0, E1 and E2 |
 | Every predicted verdict held, the three open predictions resolved to hold | `docs/expected.md`, section 4 |
 | The three example traces are real paths of the model | `scripts/trace.py`, which replays each one |
 | The explorer and TLC agree on E3 for the two no-rollback rows, and a longer run extends the E3 TLC pass to the rollback rows | `scripts/run_checks.py` with `--no-prop-reruns`, run by `make sweep`, recorded in `docs/verification-log.md`, with the conformance check covering every E3 case regardless |
