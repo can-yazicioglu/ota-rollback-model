@@ -72,7 +72,7 @@ The model is checked three ways, which share no code:
 - **The Python explorer** (`refmodel/`), written from the documentation and the source without looking at the TLA+. For every configuration it must report the same state count, search depth and property verdicts as TLC.
 - **The conformance check** (`conformance/`), which compiles the real upstream functions (`bootloader_utility.c`, `bootloader_common_loader.c`, `esp_ota_ops.c`, `esp_efuse_fields.c` and the host CRC) unchanged against a small shim for flash, the eFuse, the partition table and the image loader, then runs the upstream code and the model's step on every reachable boot input and application state and checks that the flash and eFuse operations and the outcome match.
 
-To guard against a check that cannot fail, 18 planted faults (10 in the explorer, 4 in the specification, 4 in the shim) are each caught by the property or the comparison predicted for them (`scripts/planted_faults.py`), and each property is shown to fail in at least one small model (`scripts/nonvacuity.py`).
+To guard against a check that cannot fail, 25 planted faults (10 in the explorer, 4 in the specification, 4 in the shim, and for phase 5, 2 in the liveness check, 3 in the S1 proof and 2 in the extended conformance) are each caught by the property or the comparison predicted for them (`scripts/planted_faults.py`), and each property is shown to fail in at least one small model (`scripts/nonvacuity.py`).
 
 ## Quick start
 
