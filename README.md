@@ -1,5 +1,7 @@
 # ota-rollback-model
 
+[![verify](https://github.com/can-yazicioglu/ota-rollback-model/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/can-yazicioglu/ota-rollback-model/actions/workflows/ci.yml)
+
 A formal model of how the ESP-IDF v6.1.1 second-stage bootloader and OTA library select, confirm, roll back and refuse application images, checked exhaustively in TLA+ and in an independent Python explorer, and compared against the upstream C code compiled unchanged on the host.
 
 This is a **design-level model**. It contains no attack and touches no device. The adversary in it is a set of allowed transitions, not a tool. What the model can show is that a set of safety properties holds, or fails with a concrete shortest trace, for each combination of the rollback, anti-rollback and secure-boot build options, under power loss, image corruption and an adversary who can rewrite flash but cannot forge a signature or change an eFuse.
