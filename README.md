@@ -8,18 +8,18 @@ This is a **design-level model**. It contains no attack and touches no device. T
 
 Two OTA application slots, one OTA data partition of two sectors, and the chip's secure-version eFuse field. The steps are the bootloader's selection of a slot, its writes to the OTA data and to the eFuse, and the OTA API calls an application makes to download, confirm, reject and switch images. Every step cites the ESP-IDF source lines it abstracts (`docs/model.md`).
 
-How an OTA data entry is born and what state it moves through depends on the rollback switch. A serial-flashed first boot writes a VALID entry directly. An update writes NEW when rollback is on and UNDEF when it is off, and only the rollback-on path has the confirm, reject and abort transitions.
+How an OTA data entry is born and what state it moves through depends on the rollback switch. A serial-flashed first boot writes a VALID entry directly (`set_actual_ota_seq` in the bootloader). An update writes NEW when rollback is on and UNDEF when it is off (`esp_ota_set_boot_partition`), and only the rollback-on path has the confirm, reject and abort transitions.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> VALID: serial first boot (set_actual_ota_seq)
-    [*] --> NEW: update, rollback on (set_boot_partition)
-    [*] --> UNDEF: update, rollback off (set_boot_partition)
+    [*] --> VALID: serial first boot
+    [*] --> NEW: update, rollback on
+    [*] --> UNDEF: update, rollback off
     NEW --> PENDING: first boot marks it pending
     PENDING --> VALID: app confirms
     PENDING --> INVALID: app rejects and reboots
-    PENDING --> ABORTED: reset before confirm, next boot
-    UNDEF --> [*]: bootable, nothing more happens
+    PENDING --> ABORTED: reset before confirm
+    UNDEF --> [*]: stays bootable
     VALID --> [*]
     INVALID --> [*]
     ABORTED --> [*]
