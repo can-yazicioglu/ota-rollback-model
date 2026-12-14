@@ -1,8 +1,13 @@
 name: verify
 
 # Runs every gate on every push and pull request. The job fetches the pinned model checker and the
-# pinned ESP-IDF sources, then runs gates 0 to 4. GATE_ENVS is left at its default (E0, E1, E2). The
-# torn-write (E1t) and adversary (E3) sweeps are long and are run outside CI (docs/verification-log.md).
+# pinned ESP-IDF sources, then runs gates 0 to 5 (make check). GATE_ENVS is left at its default (E0,
+# E1, E2). The torn-write (E1t) and adversary (E3) sweeps are long and are run outside CI
+# (docs/verification-log.md).
+#
+# The tools go into a virtual environment, not the user site. Every check runs `python3 -I`, and
+# isolated mode ignores the user site, so a library such as z3 must sit in the environment's own
+# site-packages to be importable.
 
 on:
   push:
@@ -20,8 +25,9 @@ jobs:
 
       - name: Install the pinned development tools
         run: |
-          python3 -m pip install --require-hashes -r requirements-dev.lock
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --require-hashes -r requirements-dev.lock
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Set up Java for TLC
         uses: actions/setup-java@v4
